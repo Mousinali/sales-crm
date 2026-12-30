@@ -6,7 +6,7 @@ import TeamView from "./TeamView";
 import type { UserRow } from "@/lib/users/types";
 
 const sampleUsers: UserRow[] = [
-  { id: 1, role: "PRE_SALES", name: "Alice", email: "alice@example.com", status: "ACTIVE", employee_id: null, phone: null, whatsapp_number: null, designation: null, avatar_url: null, archived_at: null, created_by: 2, created_at: "2026-01-01T00:00:00Z" as unknown as Date, updated_at: "2026-01-01T00:00:00Z" as unknown as Date },
+  { id: 1, role: "PRE_SALES", name: "Alice", email: "alice@example.com", status: "ACTIVE", employee_id: null, phone: null, whatsapp_number: null, designation: null, hidden_menus: [], avatar_url: null, archived_at: null, created_by: 2, created_at: "2026-01-01T00:00:00Z" as unknown as Date, updated_at: "2026-01-01T00:00:00Z" as unknown as Date },
 ];
 
 describe("TeamView", () => {
@@ -34,6 +34,8 @@ describe("TeamView", () => {
     fireEvent.click(screen.getByRole("button", { name: /new user/i }));
     fireEvent.change(screen.getByLabelText(/name/i), { target: { value: "New Person" } });
     fireEvent.change(screen.getByLabelText(/email/i), { target: { value: "new@example.com" } });
+    fireEvent.change(screen.getByLabelText(/employee id/i), { target: { value: "E-100" } });
+    fireEvent.change(screen.getByLabelText(/contact number/i), { target: { value: "9876543210" } });
     fireEvent.click(screen.getByRole("button", { name: /create/i }));
 
     expect(await screen.findByText(/abc123XYZ789/)).toBeInTheDocument();

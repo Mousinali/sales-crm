@@ -56,8 +56,10 @@ describe("assertLeadVisible", () => {
     await expect(assertLeadVisible(pool, { id: 1, role: "SUPER_ADMIN" }, myLead.id)).resolves.toMatchObject({ id: myLead.id });
   });
 
-  it("rejects a Marketing Head who neither created nor owns the lead", async () => {
+  it("lets a Marketing Head view any lead, but not act on it", async () => {
+    await expect(assertLeadVisible(pool, { id: mhId, role: "MARKETING_HEAD" }, myLead.id, { viewOnly: true })).resolves.toMatchObject({ id: myLead.id });
     await expect(assertLeadVisible(pool, { id: mhId, role: "MARKETING_HEAD" }, myLead.id)).rejects.toThrow(LeadNotAccessibleError);
+    await expect(assertLeadVisible(pool, { id: mhId, role: "MARKETING_HEAD" }, myLead.id, { requireOwner: true })).rejects.toThrow(LeadNotAccessibleError);
   });
 
   it("rejects HR and Accountant outright", async () => {

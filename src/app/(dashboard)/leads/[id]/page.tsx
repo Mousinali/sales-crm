@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth/rbac";
 import { pool } from "@/lib/db";
 import { assertLeadVisible } from "@/lib/leads/guard";
+import { maskLeadContacts } from "@/lib/leads/visibility";
 import { listLeadActivities } from "@/lib/leads/activities";
 import { listLeadServices } from "@/lib/leads/services";
 import { LeadNotFoundError, LeadNotAccessibleError } from "@/lib/leads/errors";
@@ -19,7 +20,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
 
   let lead;
   try {
-    lead = await assertLeadVisible(pool, user, leadId);
+    [lead] = await maskLeadContacts(pool, user, [await assertLeadVisible(pool, user, leadId, { viewOnly: true })]);
   } catch (error) {
     if (error instanceof LeadNotFoundError || error instanceof LeadNotAccessibleError) notFound();
     throw error;

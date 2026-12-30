@@ -16,6 +16,7 @@ import SocialLinksField, { EMPTY_SOCIAL_LINKS, type SocialLinks } from "@/app/(d
 import type { ServiceRow } from "@/lib/services/types";
 import { leadFieldChecks } from "@/app/(dashboard)/leads/leadFieldChecks";
 import DigitsInput from "@/components/ui/DigitsInput";
+import LeadFormGuide from "./LeadFormGuide";
 
 type DuplicateMatch = { id: number; companyName: string; status: LeadStatus };
 
@@ -239,7 +240,10 @@ export default function NewLeadForm({ serviceOptions }: { serviceOptions: Servic
   return (
     <div className="rounded-lg border border-zinc-200 bg-white p-6">
       <form onSubmit={handleCreateSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" noValidate>
-        <StepIndicator current={step} onSelect={setStep} />
+        <div className="col-span-full flex flex-wrap items-start justify-between gap-3">
+          <StepIndicator current={step} onSelect={setStep} />
+          <LeadFormGuide />
+        </div>
 
         {step === 0 && (
           <>
@@ -264,7 +268,7 @@ export default function NewLeadForm({ serviceOptions }: { serviceOptions: Servic
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="companyName" className="text-sm font-medium text-zinc-700">
+          <label htmlFor="companyName" className="text-sm font-medium text-zinc-700 after:ml-0.5 after:text-red-600 after:content-['*']">
             Company
           </label>
           <input
@@ -389,7 +393,7 @@ export default function NewLeadForm({ serviceOptions }: { serviceOptions: Servic
 
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label htmlFor="phone" className="text-sm font-medium text-zinc-700">
+            <label htmlFor="phone" className="text-sm font-medium text-zinc-700 after:ml-0.5 after:text-red-600 after:content-['*']">
               Phone
             </label>
             <label className="flex items-center gap-1.5 text-xs font-normal text-zinc-500">
@@ -458,7 +462,7 @@ export default function NewLeadForm({ serviceOptions }: { serviceOptions: Servic
         {step === 3 && (
           <>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="serviceInterested" className="text-sm font-medium text-zinc-700">
+          <label htmlFor="serviceInterested" className="text-sm font-medium text-zinc-700 after:ml-0.5 after:text-red-600 after:content-['*']">
             Service interested
           </label>
           <MultiSelectSearch

@@ -68,6 +68,7 @@ export async function getSessionUser(
   must_change_password: boolean;
   avatar_url: string | null;
   designation: string | null;
+  hidden_menus: string[];
 } | null> {
   const tokenHash = hashToken(token);
 
@@ -80,8 +81,9 @@ export async function getSessionUser(
     must_change_password: boolean;
     avatar_url: string | null;
     designation: string | null;
+    hidden_menus: string[];
   }>(
-    `SELECT u.id, u.role, u.name, u.email, u.status, u.must_change_password, u.avatar_url, u.designation
+    `SELECT u.id, u.role, u.name, u.email, u.status, u.must_change_password, u.avatar_url, u.designation, u.hidden_menus
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = $1

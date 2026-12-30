@@ -18,6 +18,7 @@ export default async function LeadsPage() {
       initialLeads={result.items}
       initialTotal={result.total}
       initialTotalPages={result.totalPages}
+      initialTotalValue={result.totalValue}
       viewerRole={user.role}
       viewerId={user.id}
     />

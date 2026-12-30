@@ -31,7 +31,7 @@ export async function listLeadActivities(
   viewer: { id: number; role: Role },
   leadId: number,
 ): Promise<LeadActivityRow[]> {
-  await assertLeadVisible(pool, viewer, leadId);
+  await assertLeadVisible(pool, viewer, leadId, { viewOnly: true });
 
   const { rows } = await pool.query<LeadActivityRow>(
     `SELECT la.*, u.name AS actor_name FROM lead_activities la

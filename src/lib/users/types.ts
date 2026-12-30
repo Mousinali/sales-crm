@@ -10,6 +10,7 @@ export type UserRow = {
   phone: string | null;
   whatsapp_number: string | null;
   designation: string | null;
+  hidden_menus: string[];
   avatar_url: string | null;
   archived_at: Date | null;
   created_by: number | null;

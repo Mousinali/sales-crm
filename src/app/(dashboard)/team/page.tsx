@@ -18,6 +18,7 @@ export default async function TeamPage() {
         initialTotal={result.total}
         initialTotalPages={result.totalPages}
         viewerRole={user.role}
+        viewerId={user.id}
         creatableRoles={[...creatableRolesFor(user.role)]}
       />
     </div>

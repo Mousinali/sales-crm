@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/rbac";
 import { pool } from "@/lib/db";
+import { isPathHidden } from "@/lib/auth/menus";
 import DashboardShell, { type NavSection } from "./DashboardShell";
 import pkg from "../../../package.json";
 
@@ -30,7 +31,7 @@ export default async function DashboardLayout({
     redirect("/change-password");
   }
 
-  const NAV_SECTIONS: NavSection[] = [
+  const ALL_NAV_SECTIONS: NavSection[] = [
     {
       items: [
         { href: "/dashboard", label: "Dashboard", icon: "ri-dashboard-line" },
@@ -130,7 +131,16 @@ export default async function DashboardLayout({
         { href: "/settings", label: "Settings", icon: "ri-settings-3-line" },
       ],
     },
-  ].filter((section) => section.items.length > 0);
+  ];
+  // Drop menus a Super Admin switched off for this user (requireUser also blocks their pages).
+  const NAV_SECTIONS = ALL_NAV_SECTIONS
+    .map((section) => ({
+      ...section,
+      items: section.items
+        .filter((item) => !isPathHidden(item.href, user.hiddenMenus))
+        .map((item) => (item.children ? { ...item, children: item.children.filter((c) => !isPathHidden(c.href, user.hiddenMenus)) } : item)),
+    }))
+    .filter((section) => section.items.length > 0);
 
   // The 3-4 routes someone reaches for constantly, for the mobile tab bar —
   // everything else (Calendar, Chat, Settings, …) stays in the hamburger
@@ -145,7 +155,7 @@ export default async function DashboardLayout({
         ? [{ href: "/team", label: "Team", icon: "ri-team-line" }]
         : []),
     { href: "/settings", label: "Profile", icon: "ri-user-settings-line" },
-  ];
+  ].filter((item) => !isPathHidden(item.href, user.hiddenMenus));
 
   return (
     <DashboardShell user={user} navSections={NAV_SECTIONS} bottomNavItems={BOTTOM_NAV_ITEMS} version={pkg.version}>

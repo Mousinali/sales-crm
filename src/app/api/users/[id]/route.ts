@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { pool } from "@/lib/db";
 import { getCurrentUserFromRequest } from "@/lib/auth/rbac";
-import { updateUserProfile, setUserStatus, archiveUser } from "@/lib/users/update";
+import { updateUserProfile, setUserStatus, archiveUser, setUserAccess } from "@/lib/users/update";
+import { ROLES } from "@/lib/auth/roles";
+import { MENU_KEYS } from "@/lib/auth/menus";
 import { RoleNotManageableError, UserNotFoundError, EmailAlreadyExistsError, UserActionNotAllowedError } from "@/lib/users/errors";
 import { phoneSchema, optionalPhoneSchema, emailSchema } from "@/lib/validation";
 
@@ -15,6 +17,8 @@ const patchSchema = z
     phone: optionalPhoneSchema.optional(),
     whatsappNumber: optionalPhoneSchema.optional(),
     designation: z.string().trim().optional(),
+    role: z.enum(ROLES).optional(),
+    hiddenMenus: z.array(z.enum(MENU_KEYS)).optional(),
   })
   .refine(
     (data) =>
@@ -24,7 +28,9 @@ const patchSchema = z
       data.employeeId !== undefined ||
       data.phone !== undefined ||
       data.whatsappNumber !== undefined ||
-      data.designation !== undefined,
+      data.designation !== undefined ||
+      data.role !== undefined ||
+      data.hiddenMenus !== undefined,
     { message: "No fields to update" },
   );
 
@@ -51,6 +57,16 @@ export async function PATCH(
   if (!parsed.success) {
     return NextResponse.json({ error: "Invalid input" }, { status: 400 });
   }
+  // Checked before any write, so a refused role/menu change doesn't leave the
+  // rest of the edit half-saved. setUserAccess enforces the same rules.
+  if (parsed.data.role !== undefined || parsed.data.hiddenMenus !== undefined) {
+    if (user.role !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (user.id === targetId) {
+      return NextResponse.json({ error: "You can't change your own role or menu access" }, { status: 409 });
+    }
+  }
 
   try {
     if (
@@ -76,6 +92,9 @@ export async function PATCH(
     if (parsed.data.status !== undefined) {
       await setUserStatus(pool, { actorId: user.id, actorRole: user.role, targetId, status: parsed.data.status });
     }
+    if (parsed.data.role !== undefined || parsed.data.hiddenMenus !== undefined) {
+      await setUserAccess(pool, { actorId: user.id, actorRole: user.role, targetId, role: parsed.data.role, hiddenMenus: parsed.data.hiddenMenus });
+    }
     return NextResponse.json({ ok: true });
   } catch (error) {
     if (error instanceof RoleNotManageableError) {
@@ -86,6 +105,9 @@ export async function PATCH(
     }
     if (error instanceof EmailAlreadyExistsError) {
       return NextResponse.json({ error: "Email already in use" }, { status: 409 });
+    }
+    if (error instanceof UserActionNotAllowedError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
     }
     throw error;
   }

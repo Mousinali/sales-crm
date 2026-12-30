@@ -24,6 +24,7 @@ type AuditLogEntry = {
 const AUDIT_ACTION_META: Record<string, { label: string; icon: string; accent: string }> = {
   "user.created": { label: "created an account", icon: "ri-user-add-line", accent: "bg-emerald-50 text-emerald-600" },
   "user.updated": { label: "updated an account", icon: "ri-edit-line", accent: "bg-sky-50 text-sky-600" },
+  "user.access_changed": { label: "changed role/menu access for", icon: "ri-shield-user-line", accent: "bg-violet-50 text-violet-600" },
   "user.activated": { label: "activated an account", icon: "ri-checkbox-circle-line", accent: "bg-emerald-50 text-emerald-600" },
   "user.deactivated": { label: "deactivated an account", icon: "ri-forbid-line", accent: "bg-rose-50 text-rose-600" },
   "user.access_reset": { label: "reset an account's access", icon: "ri-key-line", accent: "bg-amber-50 text-amber-600" },

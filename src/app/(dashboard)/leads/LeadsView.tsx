@@ -33,15 +33,16 @@ import {
   LEAD_PRIORITY_LABELS,
   LEAD_PRIORITY_BADGE_CLASSES,
   LEAD_PRIORITY_ICONS,
-  LEAD_PRIORITY_SELECT_OPTIONS,
   LEAD_SOURCE_LABELS,
   LEAD_SOURCE_ICONS,
 } from "@/app/(dashboard)/leadDisplay";
+import { ROLE_LABELS } from "@/app/(dashboard)/roleDisplay";
 import Pagination from "@/components/ui/Pagination";
 import Badge from "@/components/ui/Badge";
 import DateRangeFilter from "@/components/ui/DateRangeFilter";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import FilterBottomSheet from "@/components/ui/FilterBottomSheet";
+import MultiSelectSearch, { type MultiSelectOption } from "@/components/ui/MultiSelectSearch";
 import PageHeading from "@/components/ui/PageHeading";
 import { useDebouncedValue } from "@/components/ui/useDebouncedValue";
 import { useAutoRefresh } from "@/components/ui/useAutoRefresh";
@@ -83,12 +84,15 @@ export default function LeadsView({
   initialLeads,
   initialTotal,
   initialTotalPages,
+  initialTotalValue = 0,
   viewerRole,
   viewerId,
 }: {
   initialLeads: LeadWithSale[];
   initialTotal: number;
   initialTotalPages: number;
+  /** Sum of estimated budget over every lead matching the current filters. */
+  initialTotalValue?: number;
   viewerRole: Role;
   viewerId?: number;
 }) {
@@ -96,6 +100,7 @@ export default function LeadsView({
   const [leads, setLeads] = useState<LeadWithSale[]>(initialLeads);
   const [total, setTotal] = useState(initialTotal);
   const [totalPages, setTotalPages] = useState(initialTotalPages);
+  const [totalValue, setTotalValue] = useState(initialTotalValue);
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<LeadStatus | "">("");
@@ -103,6 +108,13 @@ export default function LeadsView({
   const [priorityFilter, setPriorityFilter] = useState<LeadPriority | "">("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  // "User wise": leads one user created or owns. Only for the roles that see
+  // everyone's leads — for anyone else the list is already just their own.
+  const canFilterByUser = viewerRole === "SUPER_ADMIN" || viewerRole === "MARKETING_HEAD";
+  const [ownerFilter, setOwnerFilter] = useState<MultiSelectOption | null>(null);
+  const [ownerOptions, setOwnerOptions] = useState<MultiSelectOption[]>([]);
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const debouncedOwnerSearch = useDebouncedValue(ownerSearch, 250);
   const [sortBy, setSortBy] = useState<LeadSortColumn>("created_at");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [selectedLeadIds, setSelectedLeadIds] = useState<Set<number>>(
@@ -117,7 +129,63 @@ export default function LeadsView({
     sourceFilter,
     priorityFilter,
     dateFrom || dateTo,
+    ownerFilter,
+    sortBy === "estimated_budget",
   ].filter(Boolean).length;
+  // On desktop the date range and user picker sit in the bar, so the panel badge leaves them out.
+  const desktopPanelFilterCount = activeFilterCount - (dateFrom || dateTo ? 1 : 0) - (ownerFilter ? 1 : 0);
+
+  // Load the user picker's options (it is always in the desktop bar), and again
+  // as the user types (the roster endpoint caps each answer at 50 names).
+  useEffect(() => {
+    if (!canFilterByUser) return;
+    const params = new URLSearchParams({ roles: "SUPER_ADMIN,MARKETING_HEAD,PRE_SALES,SALESPERSON" });
+    if (debouncedOwnerSearch.trim()) params.set("q", debouncedOwnerSearch.trim());
+    let cancelled = false;
+    fetch(`/api/users/roster?${params}`)
+      .then((response) => (response.ok ? response.json() : { users: [] }))
+      .then((body: { users: { id: number; name: string; role: Role }[] }) => {
+        if (cancelled) return;
+        setOwnerOptions(body.users.map((u) => ({ id: u.id, name: u.name, description: ROLE_LABELS[u.role] })));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canFilterByUser, debouncedOwnerSearch]);
+
+  // The same picker in two places: the desktop bar and the phone filter panel.
+  function renderOwnerPicker(id: string) {
+    return (
+      <MultiSelectSearch
+        id={id}
+        multiple={false}
+        placeholder="Search user…"
+        // id 0 = "All users"; the picked user stays listed while searching for another.
+        options={[
+          { id: 0, name: "All users" },
+          ...(ownerFilter && !ownerOptions.some((o) => o.id === ownerFilter.id) ? [ownerFilter] : []),
+          ...ownerOptions,
+        ]}
+        selectedIds={ownerFilter ? [ownerFilter.id] : [0]}
+        onChange={([picked]) => setOwnerFilter(picked ? (ownerOptions.find((o) => o.id === picked) ?? ownerFilter) : null)}
+        onSearchChange={setOwnerSearch}
+      />
+    );
+  }
+
+  function resetFilters() {
+    setStatusFilter("");
+    setSourceFilter("");
+    setPriorityFilter("");
+    setDateFrom("");
+    setDateTo("");
+    setOwnerFilter(null);
+    if (sortBy === "estimated_budget") {
+      setSortBy("created_at");
+      setSortDir("desc");
+    }
+  }
 
   const canCreate =
     viewerRole === "SUPER_ADMIN" ||
@@ -144,6 +212,7 @@ export default function LeadsView({
     if (priorityFilter) params.set("priority", priorityFilter);
     if (dateFrom) params.set("dateFrom", dateFrom);
     if (dateTo) params.set("dateTo", dateTo);
+    if (ownerFilter) params.set("ownerId", String(ownerFilter.id));
     if (search.trim()) params.set("q", search.trim());
     params.set("sortBy", overrideSortBy ?? sortBy);
     params.set("sortDir", overrideSortDir ?? sortDir);
@@ -167,6 +236,7 @@ export default function LeadsView({
       const newLeads: LeadWithSale[] = body.leads ?? [];
       setLeads(newLeads);
       setTotal(body.total ?? 0);
+      setTotalValue(body.totalValue ?? 0);
       setTotalPages(body.totalPages ?? 1);
       setPage(targetPage);
       const newLeadIds = new Set(newLeads.map((l) => l.id));
@@ -222,6 +292,28 @@ export default function LeadsView({
     void refetch(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedSearch]);
+
+  // The desktop bar's custom date range applies as soon as a full range is
+  // picked (or cleared) — it has no Apply button of its own. Inside the
+  // filter panel (phones) dates wait for the panel's Apply instead.
+  const dateRangeKey = dateFrom && dateTo ? `${dateFrom}|${dateTo}` : !dateFrom && !dateTo ? "" : null;
+  const lastDateRange = useRef(dateRangeKey);
+  useEffect(() => {
+    if (dateRangeKey === null || filterSheetOpen || lastDateRange.current === dateRangeKey) return;
+    lastDateRange.current = dateRangeKey;
+    void refetch(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dateRangeKey]);
+
+  // Same for the user picker in the desktop bar.
+  const ownerKey = ownerFilter?.id ?? 0;
+  const lastOwner = useRef(ownerKey);
+  useEffect(() => {
+    if (filterSheetOpen || lastOwner.current === ownerKey) return;
+    lastOwner.current = ownerKey;
+    void refetch(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ownerKey]);
 
   // The manual Refresh button covers "I want it now"; this covers "I left
   // the tab open" — one background re-fetch every 5 minutes, same page and
@@ -291,6 +383,7 @@ export default function LeadsView({
     if (priorityFilter) params.set("priority", priorityFilter);
     if (dateFrom) params.set("dateFrom", dateFrom);
     if (dateTo) params.set("dateTo", dateTo);
+    if (ownerFilter) params.set("ownerId", String(ownerFilter.id));
     if (search.trim()) params.set("q", search.trim());
     if (selectedLeadIds.size > 0)
       params.set("ids", Array.from(selectedLeadIds).join(","));
@@ -538,7 +631,7 @@ export default function LeadsView({
             onSubmit={handleFilterSubmit}
             className="flex flex-wrap items-center gap-2.5"
           >
-            <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-[260px]">
               <i
                 className="ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
                 aria-hidden="true"
@@ -554,45 +647,19 @@ export default function LeadsView({
               />
             </div>
 
-            <FilterDropdown
-              icon="ri-checkbox-circle-line"
-              ariaLabel="Filter by status"
-              value={statusFilter}
-              options={[
-                { value: "", label: "All statuses" },
-                ...LEAD_STATUSES.map((status) => ({
-                  value: status,
-                  label: LEAD_STATUS_LABELS[status],
-                })),
-              ]}
-              onChange={setStatusFilter}
-            />
-
-            <FilterDropdown
-              icon="ri-global-line"
-              ariaLabel="Filter by source"
-              optionIcons={LEAD_SOURCE_ICONS}
-              value={sourceFilter}
-              options={[
-                { value: "", label: "All sources" },
-                ...LEAD_SOURCES.map((source) => ({
-                  value: source,
-                  label: LEAD_SOURCE_LABELS[source],
-                })),
-              ]}
-              onChange={setSourceFilter}
-            />
-
-            <FilterDropdown
-              icon="ri-flashlight-line"
-              ariaLabel="Filter by priority"
-              value={priorityFilter}
-              options={[
-                { value: "", label: "All priorities" },
-                ...LEAD_PRIORITY_SELECT_OPTIONS,
-              ]}
-              onChange={setPriorityFilter}
-            />
+            <button
+              type="button"
+              onClick={() => setFilterSheetOpen(true)}
+              className="flex shrink-0 items-center gap-1.5 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-brand-400"
+            >
+              <i className="ri-filter-3-line text-brand-600" aria-hidden="true" />
+              Filters
+              {desktopPanelFilterCount > 0 && (
+                <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-500 px-1 text-[10px] font-semibold text-white">
+                  {desktopPanelFilterCount}
+                </span>
+              )}
+            </button>
 
             <DateRangeFilter
               from={dateFrom}
@@ -603,12 +670,21 @@ export default function LeadsView({
               }}
             />
 
-            <button
-              type="submit"
-              className="rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 focus:outline-none focus:ring-2 focus:ring-brand-400"
-            >
-              Apply filters
-            </button>
+            {canFilterByUser && (
+              <div className="w-60" aria-label="Filter by user">
+                {renderOwnerPicker("leadOwnerFilterBar")}
+              </div>
+            )}
+
+            {/* Totals for everything the current search + filters match, not just this page. */}
+            <div className="ml-auto flex items-center gap-2 text-sm">
+              <span className="rounded-md bg-zinc-100 px-3 py-2 text-zinc-600">
+                <span className="font-semibold text-zinc-900">{total.toLocaleString("en-IN")}</span> {total === 1 ? "lead" : "leads"}
+              </span>
+              <span className="rounded-md bg-emerald-50 px-3 py-2 text-emerald-700">
+                Total value <span className="font-semibold">₹{totalValue.toLocaleString("en-IN")}</span>
+              </span>
+            </div>
           </form>
         </div>
 
@@ -673,6 +749,12 @@ export default function LeadsView({
                   scope="col"
                   className="px-4 py-3 text-left text-xs font-semibold text-zinc-500"
                 >
+                  Value
+                </th>
+                <th
+                  scope="col"
+                  className="px-4 py-3 text-left text-xs font-semibold text-zinc-500"
+                >
                   Source
                 </th>
                 <th
@@ -715,7 +797,7 @@ export default function LeadsView({
               {leads.length === 0 && (
                 <tr>
                   <td
-                    colSpan={canSelectLeads ? 9 : 8}
+                    colSpan={canSelectLeads ? 10 : 9}
                     className="px-4 py-6 text-center text-zinc-500"
                   >
                     No leads found.
@@ -747,7 +829,7 @@ export default function LeadsView({
                     </Link>
                     <p className="flex items-center gap-1 text-xs text-zinc-500">
                       <i className="ri-phone-line" aria-hidden="true" />
-                      {lead.phone}
+                      {lead.contact_hidden ? "Hidden" : lead.phone}
                     </p>
                   </td>
                   <td data-label="Status" className="px-4 py-2">
@@ -765,6 +847,9 @@ export default function LeadsView({
                     >
                       {LEAD_PRIORITY_LABELS[lead.priority]}
                     </Badge>
+                  </td>
+                  <td data-label="Value" className="whitespace-nowrap px-4 py-2 text-sm text-zinc-900">
+                    {lead.estimated_budget != null ? `₹${Number(lead.estimated_budget).toLocaleString("en-IN")}` : <span className="text-zinc-400">—</span>}
                   </td>
                   <td data-label="Source" className="px-4 py-2 text-xs text-zinc-700">
                     <span className="inline-flex items-center gap-1.5">
@@ -870,6 +955,10 @@ export default function LeadsView({
             )}
           </button>
         </div>
+        <p className="mt-3 text-xs text-zinc-500">
+          <span className="font-semibold text-zinc-900">{total.toLocaleString("en-IN")}</span> {total === 1 ? "lead" : "leads"} · Total value{" "}
+          <span className="font-semibold text-emerald-700">₹{totalValue.toLocaleString("en-IN")}</span>
+        </p>
       </div>
 
       {listError && (
@@ -912,7 +1001,7 @@ export default function LeadsView({
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
               <span className="flex items-center gap-1 text-zinc-900/80">
                 <i className="ri-phone-line" aria-hidden="true" />
-                {lead.phone}
+                {lead.contact_hidden ? "Hidden" : lead.phone}
               </span>
               <span
                 className={`flex items-center gap-1 text-[10px] font-medium ${LEAD_STATUS_BADGE_CLASSES[
@@ -1008,7 +1097,32 @@ export default function LeadsView({
           setFilterSheetOpen(false);
           void refetch(1);
         }}
+        onReset={resetFilters}
       >
+        <FilterDropdown
+          fullWidth
+          icon="ri-money-rupee-circle-line"
+          ariaLabel="Sort by lead value"
+          value={sortBy === "estimated_budget" ? (sortDir === "asc" ? "value_asc" : "value_desc") : ""}
+          options={[
+            { value: "", label: "Lead value: any order" },
+            { value: "value_asc", label: "Lead value: low to high" },
+            { value: "value_desc", label: "Lead value: high to low" },
+          ]}
+          onChange={(value) => {
+            // Back to the list's default order (newest first) when cleared.
+            setSortBy(value ? "estimated_budget" : "created_at");
+            setSortDir(value === "value_asc" ? "asc" : "desc");
+          }}
+        />
+        {canFilterByUser && (
+          <div className="flex flex-col gap-1.5 sm:hidden">
+            <label htmlFor="leadOwnerFilter" className="text-xs font-medium text-zinc-500">
+              User
+            </label>
+            {renderOwnerPicker("leadOwnerFilter")}
+          </div>
+        )}
         <FilterDropdown
           fullWidth
           icon="ri-checkbox-circle-line"
@@ -1055,7 +1169,8 @@ export default function LeadsView({
           optionIcons={LEAD_PRIORITY_ICONS}
           onChange={setPriorityFilter}
         />
-        <div>
+        {/* Desktop has the custom date range in the bar itself. */}
+        <div className="sm:hidden">
           <button
             type="button"
             onClick={() => setDateRangeOpen((value) => !value)}

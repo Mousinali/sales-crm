@@ -4,7 +4,8 @@ import { pool } from "@/lib/db";
 import { runMigrations } from "@/lib/migrate";
 import { seedSuperAdmin } from "@/lib/auth/seed";
 import { createUser } from "./create";
-import { updateUserProfile, setUserStatus, archiveUser, restoreUser } from "./update";
+import { updateUserProfile, setUserStatus, archiveUser, restoreUser, setUserAccess } from "./update";
+import { isPathHidden, menusForRole } from "@/lib/auth/menus";
 import { RoleNotManageableError, UserActionNotAllowedError } from "./errors";
 import { listUsers } from "./list";
 import { createSession, getSessionUser } from "@/lib/auth/session";
@@ -160,5 +161,44 @@ describe("restoreUser", () => {
     await expect(restoreUser(pool, { actorId: superAdminId, actorRole: "PRE_SALES", targetId: target.id })).rejects.toThrow(
       RoleNotManageableError,
     );
+  });
+});
+
+describe("setUserAccess", () => {
+  it("lets a Super Admin change another user's role and hidden menus, and the session sees them", async () => {
+    const target = await makeMarketingHead();
+    await setUserAccess(pool, { actorId: superAdminId, actorRole: "SUPER_ADMIN", targetId: target.id, role: "SALESPERSON", hiddenMenus: ["/chat", "/leads", "/chat"] });
+
+    const { token } = await createSession(target.id);
+    const sessionUser = await getSessionUser(token);
+    expect(sessionUser).toMatchObject({ role: "SALESPERSON", hidden_menus: ["/chat", "/leads"] });
+
+    const { rows } = await pool.query("SELECT details FROM audit_logs WHERE action = 'user.access_changed' AND target_id = $1", [target.id]);
+    expect(rows[0].details).toMatchObject({ roleFrom: "MARKETING_HEAD", roleTo: "SALESPERSON" });
+  });
+
+  it("refuses anyone but a Super Admin, and a Super Admin changing themselves", async () => {
+    const target = await makeMarketingHead();
+    await expect(setUserAccess(pool, { actorId: superAdminId, actorRole: "HR", targetId: target.id, role: "PRE_SALES" })).rejects.toThrow(RoleNotManageableError);
+    await expect(setUserAccess(pool, { actorId: superAdminId, actorRole: "SUPER_ADMIN", targetId: superAdminId, hiddenMenus: ["/team"] })).rejects.toThrow(UserActionNotAllowedError);
+  });
+});
+
+describe("isPathHidden", () => {
+  it("hides a menu's own page and everything under it, nothing else", () => {
+    expect(isPathHidden("/leads", ["/leads"])).toBe(true);
+    expect(isPathHidden("/leads/123", ["/leads"])).toBe(true);
+    expect(isPathHidden("/leadsx", ["/leads"])).toBe(false);
+    expect(isPathHidden("/analysis/sales", ["/analysis"])).toBe(true);
+    expect(isPathHidden("/dashboard", ["/leads"])).toBe(false);
+  });
+});
+
+describe("menusForRole", () => {
+  it("offers only the menus the role's sidebar actually has", () => {
+    const keys = (role: Parameters<typeof menusForRole>[0]) => menusForRole(role).map((m) => m.key);
+    expect(keys("PRE_SALES")).toEqual(["/calendar", "/chat", "/notifications", "/companies", "/leads", "/sales", "/payments", "/tasks"]);
+    expect(keys("HR")).toEqual(["/calendar", "/chat", "/notifications", "/team", "/companies", "/tasks"]);
+    expect(keys("SUPER_ADMIN")).toHaveLength(13);
   });
 });

@@ -128,5 +128,5 @@ export async function GET(request: Request): Promise<Response> {
   const { sortBy, sortDir, ...filters } = parsed.data;
   const page = parsePageParams(url.searchParams);
   const result = await listLeadsPage(pool, user, filters, page, { sortBy, sortDir });
-  return NextResponse.json({ leads: result.items, page: result.page, pageSize: result.pageSize, total: result.total, totalPages: result.totalPages });
+  return NextResponse.json({ leads: result.items, page: result.page, pageSize: result.pageSize, total: result.total, totalPages: result.totalPages, totalValue: result.totalValue });
 }

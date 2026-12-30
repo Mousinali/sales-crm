@@ -56,3 +56,31 @@ describe("CalendarView month grid", () => {
     expect(startsAtButton).toHaveTextContent(today.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }));
   });
 });
+
+describe("CalendarView edit", () => {
+  it("re-saves an event at the same moment it was stored, in a non-UTC time zone", async () => {
+    // The edit form used to show the UTC wall time and re-read it as local,
+    // moving the event by the zone offset (5h30 in India) on every save.
+    const previousTz = process.env.TZ;
+    process.env.TZ = "Asia/Kolkata";
+    try {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ users: [] }), { status: 200 }));
+      const startsAt = "2026-11-18T10:11:00.000Z";
+      render(
+        <CalendarView
+          initialEvents={[{ id: 7, title: "Lotus demo", description: null, type: "MEETING", starts_at: startsAt, created_by: 1, attendees: [] }]}
+          viewerId={1}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /^edit$/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith("/api/calendar/7", expect.objectContaining({ method: "PATCH" })));
+      const patch = fetchSpy.mock.calls.find(([url]) => url === "/api/calendar/7")!;
+      expect(JSON.parse(String(patch[1]!.body)).startsAt).toBe(startsAt);
+    } finally {
+      process.env.TZ = previousTz;
+    }
+  });
+});

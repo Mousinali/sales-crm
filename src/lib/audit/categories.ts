@@ -6,7 +6,7 @@ export const AUDIT_CATEGORIES = [
   { key: "sales", label: "Sales & payments", patterns: ["sale.%", "payment.%", "sale_payment.%"] },
   { key: "schedule", label: "Calendar & tasks", patterns: ["calendar.%", "task.%", "visit.%"] },
   { key: "teams", label: "Teams & email", patterns: ["team.%", "email.%"] },
-  { key: "accounts", label: "Accounts", patterns: ["user.created", "user.updated", "user.activated", "user.deactivated", "user.access_reset", "user.archived", "user.restored", "service.%"] },
+  { key: "accounts", label: "Accounts", patterns: ["user.created", "user.updated", "user.access_changed", "user.activated", "user.deactivated", "user.access_reset", "user.archived", "user.restored", "service.%"] },
 ] as const;
 
 export type AuditCategoryKey = (typeof AUDIT_CATEGORIES)[number]["key"];

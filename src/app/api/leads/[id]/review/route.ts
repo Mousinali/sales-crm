@@ -4,6 +4,7 @@ import { z } from "zod";
 import { pool } from "@/lib/db";
 import { getCurrentUserFromRequest } from "@/lib/auth/rbac";
 import { setLeadStatus } from "@/lib/leads/review";
+import { maskLeadContacts } from "@/lib/leads/visibility";
 import { LEAD_STATUSES } from "@/lib/leads/types";
 import {
   LeadNotFoundError,
@@ -50,7 +51,8 @@ export async function POST(
       reason: parsed.data.reason,
     });
     await logActivity(pool, { actorUserId: user.id, action: "lead.status_changed", targetTable: "leads", targetId: leadId, details: { name: lead.company_name, status: parsed.data.status } });
-    return NextResponse.json(lead);
+    const [visibleLead] = await maskLeadContacts(pool, user, [lead]);
+    return NextResponse.json(visibleLead);
   } catch (error) {
     if (error instanceof LeadActionNotAllowedError || error instanceof LeadNotAccessibleError) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });

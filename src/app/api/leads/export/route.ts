@@ -14,6 +14,7 @@ const exportQuerySchema = z.object({
   dateFrom: z.coerce.date().optional(),
   dateTo: z.coerce.date().optional(),
   q: z.string().trim().min(1).optional(),
+  ownerId: z.coerce.number().int().optional(),
   format: z.enum(["csv", "xlsx"]).default("csv"),
   ids: z
     .string()
@@ -38,6 +39,7 @@ export async function GET(request: Request): Promise<Response> {
     dateFrom: url.searchParams.get("dateFrom") ?? undefined,
     dateTo: url.searchParams.get("dateTo") ?? undefined,
     q: url.searchParams.get("q") ?? undefined,
+    ownerId: url.searchParams.get("ownerId") ?? undefined,
     format: url.searchParams.get("format") ?? undefined,
     ids: url.searchParams.get("ids") ?? undefined,
   });

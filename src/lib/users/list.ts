@@ -57,7 +57,7 @@ function buildUsersWhere(viewerRole: Role, filters: UserFilters): { whereClause:
 }
 
 const USER_COLUMNS =
-  "id, role, name, email, status, employee_id, phone, whatsapp_number, designation, avatar_url, archived_at, created_by, created_at, updated_at";
+  "id, role, name, email, status, employee_id, phone, whatsapp_number, designation, hidden_menus, avatar_url, archived_at, created_by, created_at, updated_at";
 
 export async function listUsers(pool: Pool, viewerRole: Role, filters: UserFilters): Promise<UserRow[]> {
   const built = buildUsersWhere(viewerRole, filters);

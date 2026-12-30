@@ -1,7 +1,8 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getSessionUser, sessionTokenFromCookieHeader, SESSION_COOKIE_NAME } from "./session";
 import type { Role } from "./roles";
+import { isPathHidden } from "./menus";
 
 export type AuthUser = {
   id: number;
@@ -11,6 +12,8 @@ export type AuthUser = {
   mustChangePassword: boolean;
   avatarUrl: string | null;
   designation: string | null;
+  /** Menu keys a Super Admin switched off for this user — see src/lib/auth/menus.ts. */
+  hiddenMenus: string[];
 };
 
 /**
@@ -34,6 +37,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     mustChangePassword: user.must_change_password,
     avatarUrl: user.avatar_url,
     designation: user.designation,
+    hiddenMenus: user.hidden_menus ?? [],
   };
 }
 
@@ -56,6 +60,11 @@ export async function requireUser(options?: { skipMustChangePasswordCheck?: bool
   }
   if (user.mustChangePassword && !options?.skipMustChangePasswordCheck) {
     redirect("/change-password");
+  }
+  // x-pathname is set by src/proxy.ts on every page request.
+  const pathname = (await headers()).get("x-pathname");
+  if (pathname && isPathHidden(pathname, user.hiddenMenus)) {
+    redirect("/dashboard");
   }
   return user;
 }
@@ -103,5 +112,6 @@ export async function getCurrentUserFromRequest(request: Request): Promise<AuthU
     mustChangePassword: user.must_change_password,
     avatarUrl: user.avatar_url,
     designation: user.designation,
+    hiddenMenus: user.hidden_menus ?? [],
   };
 }

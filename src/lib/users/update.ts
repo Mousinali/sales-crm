@@ -3,7 +3,8 @@ import type { Role } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit/log";
 import { revokeAllSessions } from "@/lib/auth/session";
 import { assertManageable } from "./guard";
-import { EmailAlreadyExistsError, UserActionNotAllowedError } from "./errors";
+import { EmailAlreadyExistsError, RoleNotManageableError, UserActionNotAllowedError } from "./errors";
+import type { MenuKey } from "@/lib/auth/menus";
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 
@@ -173,5 +174,46 @@ export async function restoreUser(pool: Pool, input: { actorId: number; actorRol
     targetTable: "users",
     targetId: input.targetId,
     details: { name: target.name },
+  });
+}
+
+// Only a Super Admin changes someone's role or which menus they see — and
+// never their own, so they can't lock themselves out of Team. Changing the
+// role leaves the user's leads exactly as they are.
+export async function setUserAccess(
+  pool: Pool,
+  input: { actorId: number; actorRole: Role; targetId: number; role?: Role; hiddenMenus?: MenuKey[] },
+): Promise<void> {
+  if (input.actorRole !== "SUPER_ADMIN") {
+    throw new RoleNotManageableError(`${input.actorRole} cannot change roles or menu access`);
+  }
+  if (input.actorId === input.targetId) {
+    throw new UserActionNotAllowedError("You can't change your own role or menu access");
+  }
+  const previousRole = await assertManageable(pool, input.actorRole, input.targetId);
+
+  const fields: string[] = [];
+  const params: unknown[] = [];
+  if (input.role !== undefined) {
+    params.push(input.role);
+    fields.push(`role = $${params.length}`);
+  }
+  if (input.hiddenMenus !== undefined) {
+    params.push([...new Set(input.hiddenMenus)]);
+    fields.push(`hidden_menus = $${params.length}`);
+  }
+  if (fields.length === 0) return;
+  params.push(input.targetId);
+  await pool.query(`UPDATE users SET ${fields.join(", ")}, updated_at = now() WHERE id = $${params.length}`, params);
+
+  await recordAuditLog(pool, {
+    actorUserId: input.actorId,
+    action: "user.access_changed",
+    targetTable: "users",
+    targetId: input.targetId,
+    details: {
+      ...(input.role !== undefined && input.role !== previousRole ? { roleFrom: previousRole, roleTo: input.role } : {}),
+      ...(input.hiddenMenus !== undefined ? { hiddenMenus: input.hiddenMenus } : {}),
+    },
   });
 }

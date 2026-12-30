@@ -7,6 +7,7 @@ import RefreshButton from "@/components/ui/RefreshButton";
 import FilterDropdown from "@/components/ui/FilterDropdown";
 import FilterBottomSheet from "@/components/ui/FilterBottomSheet";
 import { ROLES, type Role } from "@/lib/auth/roles";
+import { menusForRole, type MenuKey } from "@/lib/auth/menus";
 import type { UserRow } from "@/lib/users/types";
 import { ROLE_BADGE_CLASSES, ROLE_LABELS } from "@/app/(dashboard)/roleDisplay";
 import Avatar from "@/components/ui/Avatar";
@@ -33,12 +34,14 @@ export default function TeamView({
   initialTotal,
   initialTotalPages,
   viewerRole,
+  viewerId,
   creatableRoles,
 }: {
   initialUsers: UserRow[];
   initialTotal: number;
   initialTotalPages: number;
   viewerRole: Role;
+  viewerId?: number;
   creatableRoles: Role[];
 }) {
   // Mirrors the server's VISIBLE_ROLES in src/lib/users/list.ts, purely to
@@ -76,6 +79,8 @@ export default function TeamView({
   const [editPhone, setEditPhone] = useState("");
   const [editWhatsapp, setEditWhatsapp] = useState("");
   const [editDesignation, setEditDesignation] = useState("");
+  const [editRole, setEditRole] = useState<Role>("PRE_SALES");
+  const [editHiddenMenus, setEditHiddenMenus] = useState<string[]>([]);
   const [editError, setEditError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -180,6 +185,14 @@ export default function TeamView({
       setCreateError("Enter an email.");
       return;
     }
+    if (!createEmployeeId.trim()) {
+      setCreateError("Enter an employee ID.");
+      return;
+    }
+    if (!createPhone.trim()) {
+      setCreateError("Enter a contact number.");
+      return;
+    }
     const invalid = firstError([
       ["createEmail", createEmail, isValidEmail, EMAIL_MESSAGE],
       ["createPhone", createPhone, isValidPhone, PHONE_MESSAGE],
@@ -202,8 +215,8 @@ export default function TeamView({
           role: createRole,
           name: createName.trim(),
           email: createEmail.trim(),
-          employeeId: createEmployeeId.trim() || undefined,
-          phone: createPhone.trim() || undefined,
+          employeeId: createEmployeeId.trim(),
+          phone: createPhone.trim(),
           whatsappNumber: createWhatsapp.trim() || undefined,
           designation: createDesignation.trim() || undefined,
         }),
@@ -237,7 +250,17 @@ export default function TeamView({
     setEditPhone(digitsOnly(user.phone ?? "", 15));
     setEditWhatsapp(digitsOnly(user.whatsapp_number ?? "", 15));
     setEditDesignation(user.designation ?? "");
+    setEditRole(user.role);
+    setEditHiddenMenus(user.hidden_menus ?? []);
     setEditError(null);
+  }
+
+  // Only a Super Admin changes roles/menus, and never their own (the server
+  // refuses that too, so they can't lock themselves out of this page).
+  const canEditAccess = viewerRole === "SUPER_ADMIN" && editingUser !== null && editingUser.id !== viewerId;
+
+  function toggleMenu(key: MenuKey) {
+    setEditHiddenMenus((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key]));
   }
 
   function closeEditModal() {
@@ -281,6 +304,7 @@ export default function TeamView({
           phone: editPhone.trim(),
           whatsappNumber: editWhatsapp.trim(),
           designation: editDesignation.trim(),
+          ...(canEditAccess ? { role: editRole, hiddenMenus: editHiddenMenus } : {}),
         }),
       });
 
@@ -303,6 +327,7 @@ export default function TeamView({
                 phone: editPhone.trim() || null,
                 whatsapp_number: editWhatsapp.trim() || null,
                 designation: editDesignation.trim() || null,
+                ...(canEditAccess ? { role: editRole, hidden_menus: editHiddenMenus } : {}),
               }
             : u,
         ),
@@ -668,7 +693,7 @@ export default function TeamView({
             <form onSubmit={handleCreateSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="createRole" className="text-sm font-medium text-zinc-700">
-                  Role
+                  Role <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <CustomSelect
                   id="createRole"
@@ -694,7 +719,7 @@ export default function TeamView({
 
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="createName" className="text-sm font-medium text-zinc-700">
-                  Name
+                  Name <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <input
                   id="createName"
@@ -707,7 +732,7 @@ export default function TeamView({
 
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="createEmail" className="text-sm font-medium text-zinc-700">
-                  Email
+                  Email <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <input
                   id="createEmail"
@@ -720,7 +745,7 @@ export default function TeamView({
 
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="createEmployeeId" className="text-sm font-medium text-zinc-700">
-                  Employee ID
+                  Employee ID <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <input
                   id="createEmployeeId"
@@ -733,7 +758,7 @@ export default function TeamView({
 
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="createPhone" className="text-sm font-medium text-zinc-700">
-                  Contact number
+                  Contact number <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <DigitsInput
                   id="createPhone"
@@ -786,12 +811,12 @@ export default function TeamView({
 
       {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 px-4">
-          <div className="w-full max-w-xl rounded-lg bg-white p-6 shadow-xl">
+          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-lg bg-white p-6 shadow-xl">
             <h2 className="mb-4 text-base font-semibold text-zinc-900">Edit {editingUser.name}</h2>
             <form onSubmit={handleEditSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2" noValidate>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="editName" className="text-sm font-medium text-zinc-700">
-                  Name
+                  Name <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <input
                   id="editName"
@@ -818,7 +843,7 @@ export default function TeamView({
 
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="editEmail" className="text-sm font-medium text-zinc-700">
-                  Email
+                  Email <span aria-hidden="true" className="text-red-600">*</span>
                 </label>
                 <input
                   id="editEmail"
@@ -867,6 +892,41 @@ export default function TeamView({
                   className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
                 />
               </div>
+
+              {canEditAccess && (
+                <>
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <label htmlFor="editRole" className="text-sm font-medium text-zinc-700">
+                      Role
+                    </label>
+                    <CustomSelect
+                      id="editRole"
+                      value={editRole}
+                      onChange={(value) => setEditRole(value as Role)}
+                      options={ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
+                    />
+                  </div>
+
+                  <fieldset className="flex flex-col gap-2 sm:col-span-2">
+                    <legend className="text-sm font-medium text-zinc-700">Menu access</legend>
+                    <p className="text-xs text-zinc-500">
+                      The menus a {ROLE_LABELS[editRole]} can open. Untick one to hide it and block its pages for this user. Dashboard and Settings are always on.
+                    </p>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3">
+                      {menusForRole(editRole).map((menu) => (
+                        <label key={menu.key} className="flex items-center gap-2 text-sm text-zinc-700">
+                          <input
+                            type="checkbox"
+                            checked={!editHiddenMenus.includes(menu.key)}
+                            onChange={() => toggleMenu(menu.key)}
+                          />
+                          {menu.label}
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                </>
+              )}
 
               {editError && (
                 <p role="alert" className="text-sm text-red-600 sm:col-span-2">

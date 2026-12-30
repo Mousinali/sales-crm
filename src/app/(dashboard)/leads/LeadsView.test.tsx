@@ -144,6 +144,8 @@ describe("LeadsView", () => {
     fireEvent.click(screen.getAllByLabelText(/select sample co/i)[0]);
     expect(screen.getByRole("button", { name: /transfer selected \(1\)/i })).toBeInTheDocument();
 
+    // Filters now live in the off-canvas panel, opened from the "Filters" button.
+    fireEvent.click(screen.getByRole("button", { name: /^filters/i }));
     fireEvent.click(screen.getByRole("button", { name: /apply filters/i }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /transfer selected/i })).not.toBeInTheDocument());
   });

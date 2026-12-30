@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DayPicker, type DateRange } from "react-day-picker";
 import "react-day-picker/style.css";
 
@@ -41,6 +41,22 @@ export default function DateRangeFilter({
   inline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // The popover starts at the button's left edge and only shifts left as far
+  // as it must to stay on screen — so it never spills back over the sidebar.
+  const [offsetLeft, setOffsetLeft] = useState(0);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  function toggleOpen() {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect) {
+      const margin = 16;
+      // 44rem (w-[44rem] below), capped like its max-w on narrow screens.
+      const width = Math.min(44 * 16, window.innerWidth - 2 * margin);
+      const overflowRight = rect.left + width - (window.innerWidth - margin);
+      setOffsetLeft(-Math.min(Math.max(overflowRight, 0), rect.left - margin));
+    }
+    setOpen((value) => !value);
+  }
 
   const range: DateRange = { from: fromIso(from), to: fromIso(to) };
   const fromLabel = formatDisplay(from);
@@ -75,8 +91,9 @@ export default function DateRangeFilter({
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={toggleOpen}
         className="flex items-center gap-1.5 rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-brand-400"
       >
         <i className="ri-calendar-line text-zinc-400" aria-hidden="true" />
@@ -96,7 +113,7 @@ export default function DateRangeFilter({
               view's `max-width: fit-content` a definite available space to
               resolve against, so the browser lays both months out side by
               side instead of falling back to its narrower wrapped layout. */}
-          <div className="absolute right-0 top-full z-50 mt-1.5 w-[44rem] max-w-[calc(100vw-2rem)] rounded-lg border border-zinc-200 bg-white p-3 shadow-lg">
+          <div style={{ left: offsetLeft }} className={`absolute top-full z-50 mt-1.5 w-[44rem] max-w-[calc(100vw-2rem)] rounded-lg border border-zinc-200 bg-white p-3 shadow-lg`}>
             <DayPicker
               className="brand-daypicker"
               mode="range"

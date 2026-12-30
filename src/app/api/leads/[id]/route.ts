@@ -4,6 +4,7 @@ import { pool } from "@/lib/db";
 import { getCurrentUserFromRequest } from "@/lib/auth/rbac";
 import { LEAD_PRIORITIES, LEAD_BUDGET_TYPES } from "@/lib/leads/types";
 import { assertLeadVisible } from "@/lib/leads/guard";
+import { maskLeadContacts } from "@/lib/leads/visibility";
 import { updateLead } from "@/lib/leads/update";
 import { listLeadServices } from "@/lib/leads/services";
 import { getLatestSaleForLead } from "@/lib/sales/summary";
@@ -63,7 +64,7 @@ export async function GET(
   }
 
   try {
-    const lead = await assertLeadVisible(pool, user, leadId);
+    const [lead] = await maskLeadContacts(pool, user, [await assertLeadVisible(pool, user, leadId, { viewOnly: true })]);
     const services = await listLeadServices(pool, leadId);
     const latestSale = await getLatestSaleForLead(pool, leadId);
     const ownerNames = await getLeadOwnerNames(pool, lead);

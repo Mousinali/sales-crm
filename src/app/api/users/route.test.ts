@@ -50,7 +50,7 @@ describe("POST /api/users", () => {
     createdEmails.push(email);
 
     const res = await postUsers(
-      { role: "MARKETING_HEAD", name: "Route MH", email },
+      { role: "MARKETING_HEAD", name: "Route MH", email, employeeId: "E-1", phone: "9876543210" },
       `${SESSION_COOKIE_NAME}=${superAdminToken}`,
     );
     expect(res.status).toBe(201);
@@ -63,7 +63,7 @@ describe("POST /api/users", () => {
     const mhEmail = `route-mh-actor-${Date.now()}@example.com`;
     createdEmails.push(mhEmail);
     const mhCreateRes = await postUsers(
-      { role: "MARKETING_HEAD", name: "MH Actor", email: mhEmail },
+      { role: "MARKETING_HEAD", name: "MH Actor", email: mhEmail, employeeId: "E-2", phone: "9876543210" },
       `${SESSION_COOKIE_NAME}=${superAdminToken}`,
     );
     const mh = await mhCreateRes.json();
@@ -72,10 +72,17 @@ describe("POST /api/users", () => {
 
     // A Marketing Head can create Pre-sales/Salesperson, but not HR.
     const res = await postUsers(
-      { role: "HR", name: "Should Fail", email: `route-fail-${Date.now()}@example.com` },
+      { role: "HR", name: "Should Fail", email: `route-fail-${Date.now()}@example.com`, employeeId: "E-3", phone: "9876543210" },
       `${SESSION_COOKIE_NAME}=${mhToken}`,
     );
     expect(res.status).toBe(403);
+  });
+
+  it("rejects a create without employee ID or phone", async () => {
+    const cookie = `${SESSION_COOKIE_NAME}=${superAdminToken}`;
+    const base = { role: "MARKETING_HEAD", name: "No Ids", email: `route-noid-${Date.now()}@example.com` };
+    expect((await postUsers({ ...base, phone: "9876543210" }, cookie)).status).toBe(400);
+    expect((await postUsers({ ...base, employeeId: "E-4" }, cookie)).status).toBe(400);
   });
 });
 

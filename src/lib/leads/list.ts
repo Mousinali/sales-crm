@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 import type { Role } from "@/lib/auth/roles";
 import { toPagedResult, type PageParams, type PagedResult } from "@/lib/pagination";
-import { leadVisibleSql } from "./visibility";
+import { leadVisibleSql, maskLeadContacts, seesAllLeads } from "./visibility";
 import type { LeadRow, LeadStatus, LeadSource, LeadPriority } from "./types";
 
 type LeadFilters = {
@@ -17,15 +17,17 @@ type LeadFilters = {
   archivedOnly?: boolean;
 };
 
-export const LEAD_SORT_COLUMNS = ["company_name", "created_at"] as const;
+export const LEAD_SORT_COLUMNS = ["company_name", "created_at", "estimated_budget"] as const;
 export type LeadSortColumn = (typeof LEAD_SORT_COLUMNS)[number];
 
-// The only two columns the leads table lets a viewer sort by — allow-listed
+// The only columns the leads table lets a viewer sort by — allow-listed
 // here (rather than interpolating a caller-chosen column name straight into
 // SQL) so a request can never smuggle in an arbitrary ORDER BY expression.
 function buildOrderBy(sortBy: LeadSortColumn = "created_at", sortDir: "asc" | "desc" = "desc"): string {
-  const column = sortBy === "company_name" ? "leads.company_name" : "leads.created_at";
   const direction = sortDir === "asc" ? "ASC" : "DESC";
+  // Lead value: leads with no budget go last either way, and id breaks ties so paging is stable.
+  if (sortBy === "estimated_budget") return `ORDER BY leads.estimated_budget ${direction} NULLS LAST, leads.id ${direction}`;
+  const column = sortBy === "company_name" ? "leads.company_name" : "leads.created_at";
   return `ORDER BY ${column} ${direction}`;
 }
 
@@ -36,9 +38,9 @@ function buildLeadsWhere(viewer: { id: number; role: Role }, filters: LeadFilter
   const conditions: string[] = [];
   const params: unknown[] = [];
 
-  // Only a Super Admin sees every lead; anyone else sees their own (created
-  // or owned) plus the ones an owner shared with them.
-  if (viewer.role !== "SUPER_ADMIN") {
+  // Super Admin and Marketing Head see every lead; anyone else sees their own
+  // (created or owned) plus the ones an owner shared with them.
+  if (!seesAllLeads(viewer.role)) {
     params.push(viewer.id);
     conditions.push(leadVisibleSql("leads", `$${params.length}`));
   }
@@ -62,7 +64,8 @@ function buildLeadsWhere(viewer: { id: number; role: Role }, filters: LeadFilter
   }
   if (filters.ownerId) {
     params.push(filters.ownerId);
-    conditions.push(`(leads.pre_sales_owner_id = $${params.length} OR leads.salesperson_owner_id = $${params.length})`);
+    // "This user's leads": ones they created or own. Visibility above still applies.
+    conditions.push(`(leads.created_by = $${params.length} OR leads.pre_sales_owner_id = $${params.length} OR leads.salesperson_owner_id = $${params.length})`);
   }
   if (filters.dateFrom) {
     params.push(filters.dateFrom);
@@ -83,6 +86,15 @@ function buildLeadsWhere(viewer: { id: number; role: Role }, filters: LeadFilter
     conditions.push(
       `(coalesce(leads.company_name, '') || ' ' || coalesce(leads.phone, '') || ' ' || coalesce(leads.email, '') || ' ' || coalesce(leads.website, '')) ILIKE $${params.length}`,
     );
+    // A Marketing Head can't see the numbers on leads that aren't theirs or
+    // shared with them, so a phone search mustn't reveal which lead has one.
+    if (viewer.role === "MARKETING_HEAD") {
+      const q = params.length;
+      params.push(viewer.id);
+      conditions.push(
+        `(${leadVisibleSql("leads", `$${params.length}`)} OR (coalesce(leads.company_name, '') || ' ' || coalesce(leads.email, '') || ' ' || coalesce(leads.website, '')) ILIKE $${q})`,
+      );
+    }
   }
 
   const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
@@ -133,7 +145,7 @@ export async function listLeads(pool: Pool, viewer: { id: number; role: Role }, 
     `SELECT leads.*, ${LATEST_SALE_SELECT}, ${OWNER_SELECT} FROM leads ${LATEST_SALE_JOIN} ${OWNER_JOIN} ${whereClause} ORDER BY leads.created_at DESC`,
     params,
   );
-  return rows;
+  return maskLeadContacts(pool, viewer, rows);
 }
 
 export async function listLeadsPage(
@@ -142,8 +154,8 @@ export async function listLeadsPage(
   filters: LeadFilters,
   page: PageParams,
   sort?: { sortBy?: LeadSortColumn; sortDir?: "asc" | "desc" },
-): Promise<PagedResult<LeadWithSale>> {
-  if (viewer.role === "HR" || viewer.role === "ACCOUNTANT") return { items: [], page: page.page, pageSize: page.pageSize, total: 0, totalPages: 1 };
+): Promise<PagedResult<LeadWithSale> & { totalValue: number }> {
+  if (viewer.role === "HR" || viewer.role === "ACCOUNTANT") return { items: [], page: page.page, pageSize: page.pageSize, total: 0, totalPages: 1, totalValue: 0 };
 
   const { whereClause, params } = buildLeadsWhere(viewer, filters);
   // Page and total are separate queries: count(*) OVER() or the sale/owner
@@ -158,9 +170,14 @@ export async function listLeadsPage(
        ${orderBy}`,
       [...params, page.pageSize, (page.page - 1) * page.pageSize],
     ),
-    pool.query<{ count: number }>(`SELECT count(*) FROM leads ${whereClause}`, params),
+    // Same scan as the count: the summed estimated budget of every matching lead (not just this page).
+    pool.query<{ count: number; total_value: string }>(
+      `SELECT count(*), COALESCE(sum(leads.estimated_budget), 0) AS total_value FROM leads ${whereClause}`,
+      params,
+    ),
   ]);
   const total_count = countResult.rows[0].count;
-  const rows = pageResult.rows.map((row) => ({ ...row, total_count }));
-  return toPagedResult(rows, page);
+  const rows = (await maskLeadContacts(pool, viewer, pageResult.rows)).map((row) => ({ ...row, total_count }));
+  // toPagedResult reads the total off the first row, so an empty page would report 0 — use the count directly.
+  return { ...toPagedResult(rows, page), total: total_count, totalPages: Math.max(1, Math.ceil(total_count / page.pageSize)), totalValue: Number(countResult.rows[0].total_value) };
 }

@@ -145,8 +145,11 @@ export default function LeadDetailView({
     lead.created_by === viewerId ||
     lead.pre_sales_owner_id === viewerId ||
     lead.salesperson_owner_id === viewerId;
-  // Anyone who can open the lead (owner or shared) can move its status.
-  const canReview = true;
+  // Anyone who can open the lead (owner or shared) can move its status — except
+  // a Marketing Head viewing a lead that isn't theirs or shared with them
+  // (the only case the server marks contact_hidden): that view is read-only.
+  const viewOnly = lead.contact_hidden === true;
+  const canReview = !viewOnly;
   const canAssign = canEdit;
 
   // Tabbed panel below the header card: Activity / Assignment / Visits.
@@ -727,9 +730,13 @@ export default function LeadDetailView({
                 icon="ri-phone-line"
                 iconClass="bg-sky-100 text-sky-600"
                 label="Phone"
-                copyText={lead.phone}
+                copyText={lead.phone || null}
               >
-                {lead.phone}
+                {lead.contact_hidden ? (
+                  <span className="text-zinc-400">Hidden — not shared with you</span>
+                ) : (
+                  lead.phone
+                )}
               </InfoRow>
               {lead.whatsapp_number && (
                 <InfoRow
@@ -912,6 +919,7 @@ export default function LeadDetailView({
 
         {activeTab === "activity" && (
           <div className="p-6">
+            {!viewOnly && (
             <form onSubmit={handleActivitySubmit} className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="activityType" className="text-sm font-medium text-zinc-700">
@@ -949,6 +957,7 @@ export default function LeadDetailView({
                 Log activity
               </button>
             </form>
+            )}
             {activityError && (
               <p role="alert" className="mb-3 text-sm text-red-600">
                 {activityError}

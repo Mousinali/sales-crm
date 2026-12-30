@@ -13,8 +13,8 @@ const createUserSchema = z.object({
   role: z.enum(ROLES),
   name: z.string().trim().min(1),
   email: emailSchema,
-  employeeId: z.string().trim().min(1).optional(),
-  phone: phoneSchema.optional(),
+  employeeId: z.string().trim().min(1),
+  phone: phoneSchema,
   whatsappNumber: phoneSchema.optional(),
   designation: z.string().trim().min(1).optional(),
 });

@@ -209,7 +209,10 @@ export default function CalendarView({
     setTitle(event.title);
     setDescription(event.description ?? "");
     setType(event.type);
-    setStartsAt(event.starts_at.slice(0, 16));
+    // starts_at is a UTC ISO string; the field wants local "YYYY-MM-DDTHH:mm" (slicing
+    // the ISO string showed UTC and shifted the event by the zone offset on every save).
+    const start = new Date(event.starts_at);
+    setStartsAt(new Date(start.getTime() - start.getTimezoneOffset() * 60_000).toISOString().slice(0, 16));
     setAttendeeIds(event.attendees.map((a) => a.user_id));
     setRosterSearch("");
     setFormError(null);
@@ -599,7 +602,7 @@ export default function CalendarView({
 
       {formOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 px-4">
-          <div role="dialog" aria-modal="true" aria-label={editingId ? "Edit event" : "New event"} className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-lg bg-white shadow-xl">
+          <div role="dialog" aria-modal="true" aria-label={editingId ? "Edit event" : "New event"} className="flex max-h-[90vh] w-full max-w-2xl flex-col rounded-lg bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
               <h2 className="text-base font-semibold text-zinc-900">{editingId ? "Edit event" : "New event"}</h2>
               <button
@@ -613,7 +616,7 @@ export default function CalendarView({
             </div>
             <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col" noValidate>
               <div className="slim-scrollbar grid grid-cols-1 gap-4 overflow-y-auto px-6 py-5 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <div className="flex flex-col gap-1.5">
                   <label htmlFor="eventTitle" className="text-sm font-medium text-zinc-700">
                     Title
                   </label>
@@ -626,12 +629,6 @@ export default function CalendarView({
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="eventStartsAt" className="text-sm font-medium text-zinc-700">
-                    Date &amp; time
-                  </label>
-                  <DateTimeField id="eventStartsAt" value={startsAt} onChange={setStartsAt} />
-                </div>
-                <div className="flex flex-col gap-1.5">
                   <label htmlFor="eventType" className="text-sm font-medium text-zinc-700">
                     Type
                   </label>
@@ -641,6 +638,12 @@ export default function CalendarView({
                     onChange={(value) => setType(value as CalendarEventType)}
                     options={CALENDAR_EVENT_TYPES.map((t) => ({ value: t, label: TYPE_LABELS[t] }))}
                   />
+                </div>
+                <div className="flex flex-col gap-1.5 sm:col-span-2">
+                  <label htmlFor="eventStartsAt" className="text-sm font-medium text-zinc-700">
+                    Date &amp; time
+                  </label>
+                  <DateTimeField id="eventStartsAt" value={startsAt} onChange={setStartsAt} />
                 </div>
                 <div className="flex flex-col gap-1.5 sm:col-span-2">
                   <label htmlFor="eventDescription" className="text-sm font-medium text-zinc-700">

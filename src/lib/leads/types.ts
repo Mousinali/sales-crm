@@ -71,4 +71,6 @@ export type LeadRow = {
   created_by: number;
   created_at: Date;
   updated_at: Date;
+  /** Set (not a column) when a Marketing Head may see the lead but not its numbers — see maskLeadContacts. */
+  contact_hidden?: boolean;
 };

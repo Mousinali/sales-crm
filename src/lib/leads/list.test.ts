@@ -11,6 +11,7 @@ const adminEmail = `list-leads-admin-${Date.now()}@example.com`;
 let adminId: number;
 let hrId: number;
 let preSalesId: number;
+let mhId: number;
 let unassignedSalespersonId: number;
 const createdEmails: string[] = [];
 const leadIds: number[] = [];
@@ -28,6 +29,7 @@ beforeAll(async () => {
   const sp = await createUser(pool, { creatorId: mh.id, creatorRole: "MARKETING_HEAD", role: "SALESPERSON", name: "SP", email: `list-leads-sp-${Date.now()}@example.com` });
 
   hrId = hr.id;
+  mhId = mh.id;
   preSalesId = ps.id;
   unassignedSalespersonId = sp.id;
   createdEmails.push(hr.email, mh.email, ps.email, otherPs.email, sp.email);
@@ -56,6 +58,35 @@ describe("listLeads", () => {
   it("lets SUPER_ADMIN and MARKETING_HEAD see every lead", async () => {
     const rows = await listLeads(pool, { id: adminId, role: "SUPER_ADMIN" }, {});
     expect(rows.some((l) => l.id === leadByOtherPreSales.id)).toBe(true);
+    const mhRows = await listLeads(pool, { id: mhId, role: "MARKETING_HEAD" }, {});
+    expect(mhRows.some((l) => l.id === leadByOtherPreSales.id)).toBe(true);
+  });
+
+  it("filters by user: leads that user created or owns", async () => {
+    const otherPsId = (await pool.query("SELECT created_by FROM leads WHERE id = $1", [leadByOtherPreSales.id])).rows[0].created_by;
+    const rows = await listLeads(pool, { id: adminId, role: "SUPER_ADMIN" }, { ownerId: otherPsId });
+    expect(rows.map((l) => l.id)).toContain(leadByOtherPreSales.id);
+    expect(rows.every((l) => l.created_by === otherPsId || l.pre_sales_owner_id === otherPsId || l.salesperson_owner_id === otherPsId)).toBe(true);
+  });
+
+  it("hides a lead's numbers from a Marketing Head until an owner shares it", async () => {
+    const find = async () => (await listLeads(pool, { id: mhId, role: "MARKETING_HEAD" }, {})).find((l) => l.id === leadByOtherPreSales.id)!;
+    expect(await find()).toMatchObject({ phone: "", whatsapp_number: null, contact_hidden: true });
+    // A phone search must not reveal which lead carries the number.
+    expect((await listLeads(pool, { id: mhId, role: "MARKETING_HEAD" }, { q: "Findme" })).some((l) => l.id === leadByOtherPreSales.id)).toBe(true);
+    const otherPsId = (await pool.query("SELECT created_by FROM leads WHERE id = $1", [leadByOtherPreSales.id])).rows[0].created_by;
+    await pool.query("UPDATE leads SET phone = '9988776655' WHERE id = $1", [leadByOtherPreSales.id]);
+    expect((await listLeads(pool, { id: mhId, role: "MARKETING_HEAD" }, { q: "9988776655" })).some((l) => l.id === leadByOtherPreSales.id)).toBe(false);
+
+    await pool.query("INSERT INTO lead_shares (lead_id, user_id, shared_by) VALUES ($1, $2, $3)", [leadByOtherPreSales.id, mhId, otherPsId]);
+    try {
+      const shared = await find();
+      expect(shared.phone).toBe("9988776655");
+      expect(shared.contact_hidden).toBeUndefined();
+      expect((await listLeads(pool, { id: mhId, role: "MARKETING_HEAD" }, { q: "9988776655" })).some((l) => l.id === leadByOtherPreSales.id)).toBe(true);
+    } finally {
+      await pool.query("DELETE FROM lead_shares WHERE lead_id = $1", [leadByOtherPreSales.id]);
+    }
   });
 
   it("scopes PRE_SALES to leads they created or own, never another Pre-sales user's", async () => {
@@ -124,6 +155,23 @@ describe("listLeadsPage", () => {
 
   it("still returns an empty, zero-total page for HR rather than erroring", async () => {
     const result = await listLeadsPage(pool, { id: hrId, role: "HR" }, {}, { page: 1, pageSize: 20 });
-    expect(result).toEqual({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 1 });
+    expect(result).toEqual({ items: [], page: 1, pageSize: 20, total: 0, totalPages: 1, totalValue: 0 });
+  });
+
+  it("sorts by lead value both ways, with no-value leads last", async () => {
+    await pool.query("UPDATE leads SET estimated_budget = CASE company_name WHEN 'list-leads-page-fixture A' THEN 100 ELSE 900 END WHERE company_name LIKE 'list-leads-page-fixture %' AND id = ANY($1)", [leadIds]);
+    const page = { page: 1, pageSize: 10 };
+    const asc = await listLeadsPage(pool, { id: adminId, role: "SUPER_ADMIN" }, { q: "list-leads-page-fixture" }, page, { sortBy: "estimated_budget", sortDir: "asc" });
+    const desc = await listLeadsPage(pool, { id: adminId, role: "SUPER_ADMIN" }, { q: "list-leads-page-fixture" }, page, { sortBy: "estimated_budget", sortDir: "desc" });
+    expect(asc.items.map((l) => Number(l.estimated_budget))).toEqual([100, 900]);
+    expect(desc.items.map((l) => Number(l.estimated_budget))).toEqual([900, 100]);
+  });
+
+  it("sums the estimated budget of every matching lead, not just the page", async () => {
+    await pool.query("UPDATE leads SET estimated_budget = CASE company_name WHEN 'list-leads-page-fixture A' THEN 1500.50 ELSE 2500 END WHERE company_name LIKE 'list-leads-page-fixture %' AND id = ANY($1)", [leadIds]);
+    const result = await listLeadsPage(pool, { id: adminId, role: "SUPER_ADMIN" }, { q: "list-leads-page-fixture" }, { page: 1, pageSize: 1 });
+    expect(result.items).toHaveLength(1);
+    expect(result.total).toBe(2);
+    expect(result.totalValue).toBe(4000.5);
   });
 });

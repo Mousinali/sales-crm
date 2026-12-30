@@ -24,7 +24,7 @@ export default function PageHeading({
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-semibold text-zinc-900">{title}</h1>
           {count != null && (
-            <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">{count}</span>
+            <span className="inline-flex items-center rounded-full bg-brand-50 px-2 py-0.5 text-xs font-semibold text-brand-700">{count.toLocaleString("en-IN")}</span>
           )}
         </div>
         <nav aria-label="Breadcrumb" className="mt-1 flex items-center gap-1 text-sm text-zinc-400">

@@ -44,7 +44,7 @@ export async function GET(
   }
 
   try {
-    await assertLeadVisible(pool, { id: user.id, role: user.role }, leadId);
+    await assertLeadVisible(pool, { id: user.id, role: user.role }, leadId, { viewOnly: true });
     const { rows } = await pool.query<VisitRow>(
       "SELECT * FROM client_visits WHERE lead_id = $1 ORDER BY visit_date, start_time",
       [leadId],

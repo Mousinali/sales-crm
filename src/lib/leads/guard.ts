@@ -3,15 +3,17 @@ import type { Role } from "@/lib/auth/roles";
 import { LeadNotFoundError, LeadNotAccessibleError } from "./errors";
 import type { LeadRow } from "./types";
 
-// Only a Super Admin sees every lead; everyone else sees the leads they
-// created or own, plus ones an owner shared with them. A shared lead is
+// A Super Admin sees every lead; everyone else sees the leads they created or
+// own, plus ones an owner shared with them. Pass `viewOnly` from a caller that
+// only reads the lead: a Marketing Head then passes for any lead (mask its
+// numbers with maskLeadContacts), but still can't act on one that isn't theirs. A shared lead is
 // read-only apart from its status (see setLeadStatus): pass `requireOwner` for
 // anything else that changes it.
 export async function assertLeadVisible(
   pool: Pool,
   viewer: { id: number; role: Role },
   leadId: number,
-  options?: { requireOwner?: boolean },
+  options?: { requireOwner?: boolean; viewOnly?: boolean },
 ): Promise<LeadRow> {
   const { rows } = await pool.query<LeadRow>("SELECT * FROM leads WHERE id = $1", [leadId]);
   const lead = rows[0];
@@ -43,6 +45,9 @@ export async function assertLeadVisible(
   if (!options?.requireOwner) {
     const { rows: shareRows } = await pool.query("SELECT 1 FROM lead_shares WHERE lead_id = $1 AND user_id = $2", [leadId, viewer.id]);
     if (shareRows.length > 0) {
+      return lead;
+    }
+    if (options?.viewOnly && viewer.role === "MARKETING_HEAD") {
       return lead;
     }
   }
