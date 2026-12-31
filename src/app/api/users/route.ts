@@ -73,10 +73,6 @@ export async function GET(request: Request): Promise<Response> {
   if (user.mustChangePassword) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
-  if (user.role !== "SUPER_ADMIN" && user.role !== "HR" && user.role !== "MARKETING_HEAD") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
-
   const url = new URL(request.url);
   const parsed = listQuerySchema.safeParse({
     role: url.searchParams.get("role") ?? undefined,
@@ -88,9 +84,10 @@ export async function GET(request: Request): Promise<Response> {
     return NextResponse.json({ error: "Invalid query" }, { status: 400 });
   }
 
-  // The Archive page (deleted/archived users) is Super-Admin-only — HR and
-  // Marketing Head keep their normal Team access, just not this view.
-  if (parsed.data.archived && user.role !== "SUPER_ADMIN") {
+  // The Archive page (deleted/archived users) is Super Admin, HR and
+  // Accountant only — Marketing Head keeps normal Team access, not this view;
+  // an Accountant gets this view but not the Team list.
+  if (parsed.data.archived ? user.role !== "SUPER_ADMIN" && user.role !== "HR" && user.role !== "ACCOUNTANT" : user.role !== "SUPER_ADMIN" && user.role !== "HR" && user.role !== "MARKETING_HEAD") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const filters = { role: parsed.data.role, status: parsed.data.status, q: parsed.data.q, archivedOnly: parsed.data.archived === "true" };

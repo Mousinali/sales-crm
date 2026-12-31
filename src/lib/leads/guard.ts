@@ -21,10 +21,10 @@ export async function assertLeadVisible(
     throw new LeadNotFoundError(`No lead with id ${leadId}`);
   }
 
-  if (viewer.role === "SUPER_ADMIN") {
+  if (viewer.role === "SUPER_ADMIN" || viewer.role === "ACCOUNTANT") {
     return lead;
   }
-  if (viewer.role === "HR" || viewer.role === "ACCOUNTANT") {
+  if (viewer.role === "HR") {
     throw new LeadNotAccessibleError(`${viewer.role} cannot access leads`);
   }
 

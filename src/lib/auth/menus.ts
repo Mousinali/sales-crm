@@ -15,14 +15,14 @@ export const MENUS = [
   { key: "/notifications", label: "Notifications" },
   { key: "/team", label: "Team", roles: ["SUPER_ADMIN", "HR", "MARKETING_HEAD"] },
   { key: "/companies", label: "Companies" },
-  { key: "/leads", label: "Leads", roles: ["SUPER_ADMIN", "MARKETING_HEAD", "PRE_SALES", "SALESPERSON"] },
-  { key: "/services", label: "Services", roles: ["SUPER_ADMIN"] },
+  { key: "/leads", label: "Leads", roles: SALES_ROLES },
+  { key: "/services", label: "Services", roles: ["SUPER_ADMIN", "ACCOUNTANT"] },
   { key: "/sales", label: "Sales", roles: SALES_ROLES },
   { key: "/payments", label: "Payments", roles: SALES_ROLES },
-  { key: "/analysis", label: "Analysis", roles: ["SUPER_ADMIN"] },
+  { key: "/analysis", label: "Analysis", roles: ["SUPER_ADMIN", "ACCOUNTANT"] },
   { key: "/tasks", label: "Tasks" },
   { key: "/logs", label: "Logs", roles: ["SUPER_ADMIN"] },
-  { key: "/archive", label: "Archive", roles: ["SUPER_ADMIN"] },
+  { key: "/archive", label: "Archive", roles: ["SUPER_ADMIN", "ACCOUNTANT", "HR"] },
 ] as const satisfies readonly { key: string; label: string; roles?: readonly Role[] }[];
 
 /** The menus this role can open at all — the only ones worth offering to switch off. */

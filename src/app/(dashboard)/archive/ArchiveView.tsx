@@ -47,12 +47,30 @@ export default function ArchiveView({
   initialLeads,
   initialLeadsTotal,
   initialLeadsTotalPages,
+  initialCompaniesTotal,
+  initialUsers,
+  initialUsersTotal,
+  initialUsersTotalPages,
+  viewerRole,
 }: {
   initialLeads: ArchivedLead[];
   initialLeadsTotal: number;
   initialLeadsTotalPages: number;
+  // Count only: the Companies tab's rows load the first time it's opened.
+  initialCompaniesTotal: number;
+  // Rows only for a users-only viewer (it opens on that tab); otherwise just the count.
+  initialUsers: ArchivedUser[];
+  initialUsersTotal: number;
+  initialUsersTotalPages: number;
+  viewerRole: Role;
 }) {
-  const [tab, setTab] = useState<Tab>("leads");
+  // HR has no lead access, so it only gets the Users tab. Restoring a lead is
+  // open to everyone here; companies are Super Admin only; users follow
+  // canManage (Super Admin: anyone, HR: the roles it manages, Accountant: none).
+  const usersOnly = viewerRole === "HR";
+  const canRestoreCompanies = viewerRole === "SUPER_ADMIN";
+  const canRestoreUsers = viewerRole === "SUPER_ADMIN" || viewerRole === "HR";
+  const [tab, setTab] = useState<Tab>(usersOnly ? "users" : "leads");
 
   const [leads, setLeads] = useState(initialLeads);
   const [leadsTotal, setLeadsTotal] = useState(initialLeadsTotal);
@@ -62,20 +80,22 @@ export default function ArchiveView({
   const [leadsError, setLeadsError] = useState<string | null>(null);
 
   const [companies, setCompanies] = useState<ArchivedCompany[]>([]);
-  const [companiesTotal, setCompaniesTotal] = useState(0);
+  const [companiesTotal, setCompaniesTotal] = useState(initialCompaniesTotal);
   const [companiesTotalPages, setCompaniesTotalPages] = useState(1);
   const [companiesPage, setCompaniesPage] = useState(1);
   const [companiesSearch, setCompaniesSearch] = useState("");
   const [companiesError, setCompaniesError] = useState<string | null>(null);
-  const companiesLoaded = useRef(false);
 
-  const [users, setUsers] = useState<ArchivedUser[]>([]);
-  const [usersTotal, setUsersTotal] = useState(0);
-  const [usersTotalPages, setUsersTotalPages] = useState(1);
+  const [users, setUsers] = useState(initialUsers);
+  const [usersTotal, setUsersTotal] = useState(initialUsersTotal);
+  const [usersTotalPages, setUsersTotalPages] = useState(initialUsersTotalPages);
   const [usersPage, setUsersPage] = useState(1);
   const [usersSearch, setUsersSearch] = useState("");
   const [usersError, setUsersError] = useState<string | null>(null);
-  const usersLoaded = useRef(false);
+
+  // Tabs whose rows haven't been fetched yet; counts are already known.
+  const companiesLoaded = useRef(false);
+  const usersLoaded = useRef(usersOnly);
 
   async function fetchLeads(page: number, search: string) {
     const params = new URLSearchParams({ archivedOnly: "true", page: String(page) });
@@ -273,10 +293,10 @@ export default function ArchiveView({
   }
 
   const TABS: { key: Tab; label: string; count: number }[] = [
-    { key: "leads", label: "Leads", count: leadsTotal },
-    { key: "companies", label: "Companies", count: companiesTotal },
-    { key: "users", label: "Users", count: usersTotal },
-  ];
+    { key: "leads" as const, label: "Leads", count: leadsTotal },
+    { key: "companies" as const, label: "Companies", count: companiesTotal },
+    { key: "users" as const, label: "Users", count: usersTotal },
+  ].filter((t) => !usersOnly || t.key === "users");
 
   return (
     <div className="rounded-lg border border-zinc-200 bg-white">
@@ -401,14 +421,16 @@ export default function ArchiveView({
                     <td data-label="Leads" className="px-4 py-3 text-zinc-700">{company.lead_count}</td>
                     <td data-label="Last activity" className="px-4 py-3 text-zinc-500">{formatDate(company.latest_lead_at)}</td>
                     <td data-label="" className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => restoreCompanyRow(company.company_name_normalized)}
-                        disabled={restoringIds.has(`company:${company.company_name_normalized}`)}
-                        className="rounded-md px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Restore
-                      </button>
+                      {canRestoreCompanies && (
+                        <button
+                          type="button"
+                          onClick={() => restoreCompanyRow(company.company_name_normalized)}
+                          disabled={restoringIds.has(`company:${company.company_name_normalized}`)}
+                          className="rounded-md px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Restore
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -454,14 +476,16 @@ export default function ArchiveView({
                     <td data-label="Email" className="px-4 py-3 text-zinc-700">{u.email}</td>
                     <td data-label="Archived" className="px-4 py-3 text-zinc-500">{formatDate(u.archived_at)}</td>
                     <td data-label="" className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => restoreUserRow(u.id)}
-                        disabled={restoringIds.has(`user:${u.id}`)}
-                        className="rounded-md px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        Restore
-                      </button>
+                      {canRestoreUsers && (
+                        <button
+                          type="button"
+                          onClick={() => restoreUserRow(u.id)}
+                          disabled={restoringIds.has(`user:${u.id}`)}
+                          className="rounded-md px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                          Restore
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

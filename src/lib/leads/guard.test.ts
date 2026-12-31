@@ -62,9 +62,9 @@ describe("assertLeadVisible", () => {
     await expect(assertLeadVisible(pool, { id: mhId, role: "MARKETING_HEAD" }, myLead.id, { requireOwner: true })).rejects.toThrow(LeadNotAccessibleError);
   });
 
-  it("rejects HR and Accountant outright", async () => {
+  it("rejects HR outright and lets an Accountant see any lead", async () => {
     await expect(assertLeadVisible(pool, { id: mhId, role: "HR" }, myLead.id)).rejects.toThrow(LeadNotAccessibleError);
-    await expect(assertLeadVisible(pool, { id: mhId, role: "ACCOUNTANT" }, myLead.id)).rejects.toThrow(LeadNotAccessibleError);
+    await expect(assertLeadVisible(pool, { id: mhId, role: "ACCOUNTANT" }, myLead.id, { requireOwner: true })).resolves.toMatchObject({ id: myLead.id });
   });
 
   it("lets a shared user view the lead, but not as an owner", async () => {

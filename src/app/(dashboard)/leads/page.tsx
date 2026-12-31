@@ -7,7 +7,7 @@ import LeadsView from "./LeadsView";
 
 export default async function LeadsPage() {
   const user = await requireRole(["SUPER_ADMIN", "HR", "MARKETING_HEAD", "PRE_SALES", "SALESPERSON", "ACCOUNTANT"]);
-  if (user.role === "HR" || user.role === "ACCOUNTANT") {
+  if (user.role === "HR") {
     redirect("/dashboard");
   }
 

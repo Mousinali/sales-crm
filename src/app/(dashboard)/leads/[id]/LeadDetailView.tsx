@@ -142,6 +142,7 @@ export default function LeadDetailView({
 
   const canEdit =
     viewerRole === "SUPER_ADMIN" ||
+    viewerRole === "ACCOUNTANT" ||
     lead.created_by === viewerId ||
     lead.pre_sales_owner_id === viewerId ||
     lead.salesperson_owner_id === viewerId;
@@ -149,8 +150,9 @@ export default function LeadDetailView({
   // a Marketing Head viewing a lead that isn't theirs or shared with them
   // (the only case the server marks contact_hidden): that view is read-only.
   const viewOnly = lead.contact_hidden === true;
-  const canReview = !viewOnly;
-  const canAssign = canEdit;
+  // Accountants edit leads but the server refuses them review and assignment.
+  const canReview = !viewOnly && viewerRole !== "ACCOUNTANT";
+  const canAssign = canEdit && viewerRole !== "ACCOUNTANT";
 
   // Tabbed panel below the header card: Activity / Assignment / Visits.
   const [activeTab, setActiveTab] = useState("activity");

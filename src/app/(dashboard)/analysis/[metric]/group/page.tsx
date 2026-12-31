@@ -21,7 +21,7 @@ export default async function AnalysisGroupPage({
   params: Promise<{ metric: string }>;
   searchParams: Promise<{ dimension?: string; key?: string; name?: string; range?: string; from?: string; to?: string; page?: string }>;
 }) {
-  await requireRole(["SUPER_ADMIN"]);
+  await requireRole(["SUPER_ADMIN", "ACCOUNTANT"]);
   const { metric } = await params;
   const q = await searchParams;
   if (!METRICS.includes(metric as Metric) || !DIMENSIONS.includes(q.dimension as Dimension) || !q.key) notFound();

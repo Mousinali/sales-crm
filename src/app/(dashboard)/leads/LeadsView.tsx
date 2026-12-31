@@ -191,9 +191,11 @@ export default function LeadsView({
     viewerRole === "SUPER_ADMIN" ||
     viewerRole === "PRE_SALES" ||
     viewerRole === "MARKETING_HEAD" ||
-    viewerRole === "SALESPERSON";
+    viewerRole === "SALESPERSON" ||
+    viewerRole === "ACCOUNTANT";
   const canEditLead = (lead: LeadWithSale) =>
     viewerRole === "SUPER_ADMIN" ||
+    viewerRole === "ACCOUNTANT" ||
     lead.created_by === viewerId ||
     lead.pre_sales_owner_id === viewerId ||
     lead.salesperson_owner_id === viewerId;

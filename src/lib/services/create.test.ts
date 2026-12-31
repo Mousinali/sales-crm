@@ -29,7 +29,14 @@ describe("createService", () => {
     expect(service).toMatchObject({ name, description: "A test service", status: "ACTIVE" });
   });
 
-  it("rejects a non-Super-Admin creating a service", async () => {
+  it("lets an Accountant create a service", async () => {
+    const name = `Accountant Service ${Date.now()}`;
+    const service = await createService(pool, { actorId: superAdminId, actorRole: "ACCOUNTANT", name });
+    serviceIds.push(service.id);
+    expect(service).toMatchObject({ name, status: "ACTIVE" });
+  });
+
+  it("rejects other roles creating a service", async () => {
     await expect(
       createService(pool, { actorId: superAdminId, actorRole: "MARKETING_HEAD", name: `Rejected ${Date.now()}` }),
     ).rejects.toThrow(ServiceActionNotAllowedError);

@@ -47,7 +47,7 @@ export async function updateLead(
     }>;
   },
 ): Promise<void> {
-  if (input.actorRole === "HR" || input.actorRole === "ACCOUNTANT") {
+  if (input.actorRole === "HR") {
     throw new LeadActionNotAllowedError(`${input.actorRole} cannot edit lead fields`);
   }
 

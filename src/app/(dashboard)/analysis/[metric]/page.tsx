@@ -7,7 +7,7 @@ import AnalysisView from "./AnalysisView";
 const TITLES: Record<Metric, string> = { sales: "Sales Analysis", payments: "Payment Analysis" };
 
 export default async function AnalysisPage({ params }: { params: Promise<{ metric: string }> }) {
-  await requireRole(["SUPER_ADMIN"]);
+  await requireRole(["SUPER_ADMIN", "ACCOUNTANT"]);
   const { metric } = await params;
   if (!METRICS.includes(metric as Metric)) notFound();
 

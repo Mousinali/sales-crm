@@ -198,7 +198,7 @@ describe("menusForRole", () => {
   it("offers only the menus the role's sidebar actually has", () => {
     const keys = (role: Parameters<typeof menusForRole>[0]) => menusForRole(role).map((m) => m.key);
     expect(keys("PRE_SALES")).toEqual(["/calendar", "/chat", "/notifications", "/companies", "/leads", "/sales", "/payments", "/tasks"]);
-    expect(keys("HR")).toEqual(["/calendar", "/chat", "/notifications", "/team", "/companies", "/tasks"]);
+    expect(keys("HR")).toEqual(["/calendar", "/chat", "/notifications", "/team", "/companies", "/tasks", "/archive"]);
     expect(keys("SUPER_ADMIN")).toHaveLength(13);
   });
 });

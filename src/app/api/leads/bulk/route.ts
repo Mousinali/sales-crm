@@ -17,7 +17,7 @@ export async function POST(request: Request): Promise<Response> {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (user.mustChangePassword) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   // Same roles that may create a lead one at a time.
-  if (user.role !== "SUPER_ADMIN" && user.role !== "MARKETING_HEAD" && user.role !== "PRE_SALES" && user.role !== "SALESPERSON") {
+  if (user.role !== "SUPER_ADMIN" && user.role !== "MARKETING_HEAD" && user.role !== "PRE_SALES" && user.role !== "SALESPERSON" && user.role !== "ACCOUNTANT") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

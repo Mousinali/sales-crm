@@ -9,6 +9,9 @@ import { assignLead } from "@/lib/leads/assign";
 import { scheduleVisit, rescheduleVisit } from "@/lib/visits/schedule";
 import { getMarketingHeadDashboard } from "./marketingHead";
 
+// Relative, so "upcoming" stays in the future whenever the suite runs.
+const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 const adminEmail = `dash-mh-admin-${Date.now()}@example.com`;
 let mhId: number;
 let preSalesId: number;
@@ -68,9 +71,9 @@ describe("getMarketingHeadDashboard", () => {
     leadIds.push(lead.id);
     await pool.query("UPDATE leads SET status = 'QUALIFIED' WHERE id = $1", [lead.id]);
     await assignLead(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", leadId: lead.id, preSalesOwnerId: preSalesId, salespersonId });
-    const visit = await scheduleVisit(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", leadId: lead.id, salespersonId, visitDate: "2026-12-15", startTime: "10:00", objective: "Demo" });
+    const visit = await scheduleVisit(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", leadId: lead.id, salespersonId, visitDate: daysFromNow(15), startTime: "10:00", objective: "Demo" });
 
-    await rescheduleVisit(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", visitId: visit.id, visitDate: "2026-12-20", startTime: "11:00" });
+    await rescheduleVisit(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", visitId: visit.id, visitDate: daysFromNow(20), startTime: "11:00" });
 
     // Scoped to this test's own visit rather than comparing the company-wide
     // dashboard count across two points in time — that count is shared,

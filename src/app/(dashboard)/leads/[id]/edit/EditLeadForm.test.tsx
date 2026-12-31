@@ -62,6 +62,7 @@ describe("EditLeadForm", () => {
     const existingService = { id: 7, name: "Web Development", description: null, status: "ACTIVE" as const, created_at: new Date(), updated_at: new Date() };
     render(<EditLeadForm lead={lead} serviceOptions={[existingService]} initialServiceIds={[7]} />);
 
+    fireEvent.change(screen.getByLabelText(/^company$/i), { target: { value: "Renamed Co" } });
     fireEvent.click(screen.getByLabelText(/industry type/i));
     fireEvent.click(screen.getByRole("option", { name: "Engineering & Manufacturing" }));
     fireEvent.change(screen.getByLabelText(/business type/i), { target: { value: "Wholesale" } });
@@ -78,6 +79,7 @@ describe("EditLeadForm", () => {
     const call = fetchSpy.mock.calls.find(([url, init]) => url === `/api/leads/${lead.id}` && (init as RequestInit)?.method === "PATCH");
     const body = JSON.parse((call?.[1] as RequestInit).body as string);
     expect(body).toMatchObject({
+      companyName: "Renamed Co",
       industry: "Engineering & Manufacturing",
       businessType: "Wholesale",
       address: "Plot 9",

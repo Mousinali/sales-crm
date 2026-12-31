@@ -6,11 +6,11 @@ import PageHeading from "@/components/ui/PageHeading";
 import NewLeadForm from "./NewLeadForm";
 
 export default async function NewLeadPage() {
-  const user = await requireRole(["SUPER_ADMIN", "HR", "MARKETING_HEAD", "PRE_SALES", "SALESPERSON"]);
+  const user = await requireRole(["SUPER_ADMIN", "HR", "MARKETING_HEAD", "PRE_SALES", "SALESPERSON", "ACCOUNTANT"]);
   // Mirrors LeadsView's `canCreate` check — only these roles ever see
   // the "New Lead" entry point, but the page itself re-enforces it rather
   // than trusting that nobody navigates here directly.
-  if (user.role !== "SUPER_ADMIN" && user.role !== "PRE_SALES" && user.role !== "MARKETING_HEAD" && user.role !== "SALESPERSON") {
+  if (user.role !== "SUPER_ADMIN" && user.role !== "PRE_SALES" && user.role !== "MARKETING_HEAD" && user.role !== "SALESPERSON" && user.role !== "ACCOUNTANT") {
     redirect("/leads");
   }
 

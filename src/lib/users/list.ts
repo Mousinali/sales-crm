@@ -36,7 +36,9 @@ type UserFilters = {
 // Shared by `listUsers` (used wherever the full visible set is needed) and
 // `listUsersPage` (the Team table), so visibility rules can't drift apart.
 function buildUsersWhere(viewerRole: Role, filters: UserFilters): { whereClause: string; params: unknown[] } | null {
-  const visibleRoles = VISIBLE_ROLES[viewerRole];
+  // An Accountant has no Team list, but views the Archive's Users tab, which
+  // shows archived users of every role (read-only — restoring is per canManage).
+  const visibleRoles = filters.archivedOnly && viewerRole === "ACCOUNTANT" ? VISIBLE_ROLES.SUPER_ADMIN : VISIBLE_ROLES[viewerRole];
   if (visibleRoles.length === 0) return null;
 
   const roleFilter = filters.role && visibleRoles.includes(filters.role) ? [filters.role] : visibleRoles;

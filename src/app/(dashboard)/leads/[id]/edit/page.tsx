@@ -28,6 +28,7 @@ export default async function EditLeadPage({ params }: { params: Promise<{ id: s
   // rather than trusting that nobody navigates here directly.
   const canEdit =
     user.role === "SUPER_ADMIN" ||
+    user.role === "ACCOUNTANT" ||
     lead.created_by === user.id ||
     lead.pre_sales_owner_id === user.id ||
     lead.salesperson_owner_id === user.id;

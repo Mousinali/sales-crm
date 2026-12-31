@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import type { Role } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit/log";
 import { ServiceActionNotAllowedError, ServiceNameAlreadyExistsError } from "./errors";
-import type { ServiceRow } from "./types";
+import { SERVICE_MANAGER_ROLES, type ServiceRow } from "./types";
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 
@@ -10,7 +10,7 @@ export async function createService(
   pool: Pool,
   input: { actorId: number; actorRole: Role; name: string; description?: string },
 ): Promise<ServiceRow> {
-  if (input.actorRole !== "SUPER_ADMIN") {
+  if (!SERVICE_MANAGER_ROLES.includes(input.actorRole)) {
     throw new ServiceActionNotAllowedError(`${input.actorRole} cannot create services`);
   }
 

@@ -120,8 +120,8 @@ export async function GET(request: Request): Promise<Response> {
     return NextResponse.json({ error: "Invalid query" }, { status: 400 });
   }
 
-  // The Archive page (archived/deleted leads) is Super-Admin-only.
-  if (parsed.data.archivedOnly && user.role !== "SUPER_ADMIN") {
+  // The Archive page (archived/deleted leads) is Super Admin + Accountant only.
+  if (parsed.data.archivedOnly && user.role !== "SUPER_ADMIN" && user.role !== "ACCOUNTANT") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

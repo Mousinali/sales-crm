@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/rbac";
 import { pool } from "@/lib/db";
 import { isPathHidden } from "@/lib/auth/menus";
+import { SERVICE_MANAGER_ROLES } from "@/lib/services/types";
 import DashboardShell, { type NavSection } from "./DashboardShell";
 import pkg from "../../../package.json";
 
@@ -47,17 +48,17 @@ export default async function DashboardLayout({
           ? [{ href: "/team", label: "Team", icon: "ri-team-line" }]
           : []),
         { href: "/companies", label: "Companies", icon: "ri-building-line" },
-        ...(user.role !== "HR" && user.role !== "ACCOUNTANT"
+        ...(user.role !== "HR"
           ? [
               {
                 href: "/leads",
                 label: "Leads",
                 icon: "ri-contacts-line",
                 children: [
-                  // Mirrors LeadsView's `canCreate` check (SUPER_ADMIN/PRE_SALES/MARKETING_HEAD/
+                  // Mirrors LeadsView's `canCreate` check (SUPER_ADMIN/PRE_SALES/MARKETING_HEAD/ACCOUNTANT/
                   // SALESPERSON only) — /leads/new redirects anyone else straight
                   // back to /leads, so there's no point offering the link to them here.
-                  ...(user.role === "SUPER_ADMIN" || user.role === "PRE_SALES" || user.role === "MARKETING_HEAD" || user.role === "SALESPERSON"
+                  ...(user.role === "SUPER_ADMIN" || user.role === "PRE_SALES" || user.role === "MARKETING_HEAD" || user.role === "SALESPERSON" || user.role === "ACCOUNTANT"
                     ? [
                         { href: "/leads/new", label: "Add Lead", icon: "ri-add-line" },
                         { href: "/leads/bulk", label: "Bulk Upload Lead", icon: "ri-upload-2-line" },
@@ -68,7 +69,7 @@ export default async function DashboardLayout({
               },
             ]
           : []),
-        ...(user.role === "SUPER_ADMIN" ? [{ href: "/services", label: "Services", icon: "ri-price-tag-3-line" }] : []),
+        ...(SERVICE_MANAGER_ROLES.includes(user.role) ? [{ href: "/services", label: "Services", icon: "ri-price-tag-3-line" }] : []),
       ],
     },
     {
@@ -98,7 +99,7 @@ export default async function DashboardLayout({
           : []),
       ],
     },
-    ...(user.role === "SUPER_ADMIN"
+    ...(user.role === "SUPER_ADMIN" || user.role === "ACCOUNTANT"
       ? [
           {
             label: "Analysis",
@@ -127,7 +128,7 @@ export default async function DashboardLayout({
       label: "General",
       items: [
         ...(user.role === "SUPER_ADMIN" ? [{ href: "/logs", label: "Logs", icon: "ri-history-line" }] : []),
-        ...(user.role === "SUPER_ADMIN" ? [{ href: "/archive", label: "Archive", icon: "ri-archive-line" }] : []),
+        ...(user.role === "SUPER_ADMIN" || user.role === "ACCOUNTANT" || user.role === "HR" ? [{ href: "/archive", label: "Archive", icon: "ri-archive-line" }] : []),
         { href: "/settings", label: "Settings", icon: "ri-settings-3-line" },
       ],
     },
@@ -148,7 +149,7 @@ export default async function DashboardLayout({
   // Sales of its own (SUPER_ADMIN, HR), so the bar is never just one tab.
   const BOTTOM_NAV_ITEMS = [
     { href: "/dashboard", label: "Dashboard", icon: "ri-dashboard-line" },
-    ...(user.role !== "HR" && user.role !== "ACCOUNTANT" ? [{ href: "/leads", label: "Leads", icon: "ri-contacts-line" }] : []),
+    ...(user.role !== "HR" ? [{ href: "/leads", label: "Leads", icon: "ri-contacts-line" }] : []),
     ...(user.role === "MARKETING_HEAD" || user.role === "PRE_SALES" || user.role === "SALESPERSON" || user.role === "ACCOUNTANT"
       ? [{ href: "/sales", label: "Sales", icon: "ri-money-dollar-circle-line" }]
       : user.role === "SUPER_ADMIN" || user.role === "HR"

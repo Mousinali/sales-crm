@@ -138,7 +138,7 @@ const OWNER_JOIN = `
 const OWNER_SELECT = `pre_sales_owner.name AS pre_sales_owner_name, salesperson_owner.name AS salesperson_owner_name, lead_creator.name AS created_by_name`;
 
 export async function listLeads(pool: Pool, viewer: { id: number; role: Role }, filters: LeadFilters): Promise<LeadWithSale[]> {
-  if (viewer.role === "HR" || viewer.role === "ACCOUNTANT") return [];
+  if (viewer.role === "HR") return [];
 
   const { whereClause, params } = buildLeadsWhere(viewer, filters);
   const { rows } = await pool.query<LeadWithSale>(
@@ -155,7 +155,7 @@ export async function listLeadsPage(
   page: PageParams,
   sort?: { sortBy?: LeadSortColumn; sortDir?: "asc" | "desc" },
 ): Promise<PagedResult<LeadWithSale> & { totalValue: number }> {
-  if (viewer.role === "HR" || viewer.role === "ACCOUNTANT") return { items: [], page: page.page, pageSize: page.pageSize, total: 0, totalPages: 1, totalValue: 0 };
+  if (viewer.role === "HR") return { items: [], page: page.page, pageSize: page.pageSize, total: 0, totalPages: 1, totalValue: 0 };
 
   const { whereClause, params } = buildLeadsWhere(viewer, filters);
   // Page and total are separate queries: count(*) OVER() or the sale/owner

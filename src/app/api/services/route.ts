@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { pool } from "@/lib/db";
 import { getCurrentUserFromRequest } from "@/lib/auth/rbac";
-import { SERVICE_STATUSES } from "@/lib/services/types";
+import { SERVICE_STATUSES, SERVICE_MANAGER_ROLES } from "@/lib/services/types";
 import { listServices } from "@/lib/services/list";
 import { createService } from "@/lib/services/create";
 import { ServiceActionNotAllowedError, ServiceNameAlreadyExistsError } from "@/lib/services/errors";
@@ -32,11 +32,11 @@ export async function GET(request: Request): Promise<Response> {
   }
 
   // Everyone can see the active list (they need it to pick services on a
-  // lead); only a Super Admin can ask for inactive ones too, to manage them.
-  // A non-Super-Admin is pinned to ACTIVE regardless of what they request —
+  // lead); only a service manager can ask for inactive ones too, to manage them.
+  // Anyone else is pinned to ACTIVE regardless of what they request —
   // not just when they omit the filter — so ?status=INACTIVE can't be used
   // to read the inactive list without the role for it.
-  const status = user.role === "SUPER_ADMIN" ? parsed.data.status : "ACTIVE";
+  const status = SERVICE_MANAGER_ROLES.includes(user.role) ? parsed.data.status : "ACTIVE";
   const services = await listServices(pool, status ? { status } : undefined);
   return NextResponse.json({ services });
 }

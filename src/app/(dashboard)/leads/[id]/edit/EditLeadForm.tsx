@@ -29,6 +29,7 @@ export default function EditLeadForm({
 }) {
   const router = useRouter();
 
+  const [companyName, setCompanyName] = useState(lead.company_name);
   const [industry, setIndustry] = useState(lead.industry ?? "");
   const [businessType, setBusinessType] = useState(lead.business_type ?? "");
   const [address, setAddress] = useState(lead.address ?? "");
@@ -79,6 +80,11 @@ export default function EditLeadForm({
 
   async function handleSaveSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!companyName.trim()) {
+      setSaveError("Enter a company name.");
+      document.getElementById("companyName")?.focus();
+      return;
+    }
     if (!phone.trim()) {
       setSaveError("Enter a phone number.");
       return;
@@ -103,6 +109,7 @@ export default function EditLeadForm({
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
+          companyName: companyName.trim(),
           industry: industry.trim() || undefined,
           businessType: businessType.trim() || undefined,
           address: address.trim() || undefined,
@@ -152,6 +159,20 @@ export default function EditLeadForm({
   return (
     <div className="rounded-lg border border-zinc-200 bg-white p-6">
       <form onSubmit={handleSaveSubmit} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" noValidate>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="companyName" className="text-sm font-medium text-zinc-700 after:ml-0.5 after:text-red-600 after:content-['*']">
+            Company
+          </label>
+          <input
+            id="companyName"
+            type="text"
+            value={companyName}
+            onChange={(event) => setCompanyName(event.target.value)}
+            maxLength={200}
+            className="rounded-md border border-zinc-300 px-3 py-2 text-sm text-zinc-900 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200"
+          />
+        </div>
+
         <div className="flex flex-col gap-1.5">
           <label htmlFor="industry" className="text-sm font-medium text-zinc-700">
             Industry type

@@ -38,7 +38,17 @@ describe("updateService", () => {
     expect(updated).toMatchObject({ name: newName, description: "Updated description", status: "INACTIVE" });
   });
 
-  it("rejects a non-Super-Admin editing a service", async () => {
+  it("lets an Accountant edit a service", async () => {
+    const updated = await updateService(pool, {
+      actorId: superAdminId,
+      actorRole: "ACCOUNTANT",
+      serviceId: myService.id,
+      fields: { status: "ACTIVE" },
+    });
+    expect(updated.status).toBe("ACTIVE");
+  });
+
+  it("rejects other roles editing a service", async () => {
     await expect(
       updateService(pool, { actorId: superAdminId, actorRole: "MARKETING_HEAD", serviceId: myService.id, fields: { status: "ACTIVE" } }),
     ).rejects.toThrow(ServiceActionNotAllowedError);

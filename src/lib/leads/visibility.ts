@@ -11,11 +11,11 @@ export function leadVisibleSql(alias: string, param: string): string {
     OR EXISTS (SELECT 1 FROM lead_shares ls WHERE ls.lead_id = ${alias}.id AND ls.user_id = ${param}))`;
 }
 
-// A Marketing Head sees every lead (like a Super Admin), but its phone and
+// An Accountant sees every lead in full, like a Super Admin. A Marketing Head sees every lead, but its phone and
 // WhatsApp numbers only when they created it, own it, or an owner shared it
 // with them. Everyone else only ever sees leads that pass leadVisibleSql.
 export function seesAllLeads(role: Role): boolean {
-  return role === "SUPER_ADMIN" || role === "MARKETING_HEAD";
+  return role === "SUPER_ADMIN" || role === "MARKETING_HEAD" || role === "ACCOUNTANT";
 }
 
 type LeadContactFields = {

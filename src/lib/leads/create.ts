@@ -40,7 +40,8 @@ export async function createLead(pool: Pool, input: {
     input.creatorRole !== "PRE_SALES" &&
     input.creatorRole !== "MARKETING_HEAD" &&
     input.creatorRole !== "SALESPERSON" &&
-    input.creatorRole !== "SUPER_ADMIN"
+    input.creatorRole !== "SUPER_ADMIN" &&
+    input.creatorRole !== "ACCOUNTANT"
   ) {
     throw new LeadActionNotAllowedError(`${input.creatorRole} cannot create leads`);
   }

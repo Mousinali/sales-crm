@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import type { Role } from "@/lib/auth/roles";
 import { recordAuditLog } from "@/lib/audit/log";
 import { ServiceActionNotAllowedError, ServiceNotFoundError, ServiceNameAlreadyExistsError } from "./errors";
-import type { ServiceRow, ServiceStatus } from "./types";
+import { SERVICE_MANAGER_ROLES, type ServiceRow, type ServiceStatus } from "./types";
 
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 
@@ -15,7 +15,7 @@ export async function updateService(
     fields: Partial<{ name: string; description: string; status: ServiceStatus }>;
   },
 ): Promise<ServiceRow> {
-  if (input.actorRole !== "SUPER_ADMIN") {
+  if (!SERVICE_MANAGER_ROLES.includes(input.actorRole)) {
     throw new ServiceActionNotAllowedError(`${input.actorRole} cannot edit services`);
   }
 

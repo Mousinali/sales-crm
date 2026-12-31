@@ -10,6 +10,9 @@ import { assignLead } from "@/lib/leads/assign";
 import { scheduleVisit } from "@/lib/visits/schedule";
 import { getSalespersonDashboard } from "./salesperson";
 
+// Relative, so "upcoming" stays in the future whenever the suite runs.
+const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 const adminEmail = `dash-sp-admin-${Date.now()}@example.com`;
 let mhId: number;
 let preSalesId: number;
@@ -37,7 +40,7 @@ beforeAll(async () => {
   leadIds.push(lead.id);
   await pool.query("UPDATE leads SET status = 'QUALIFIED' WHERE id = $1", [lead.id]);
   await assignLead(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", leadId: lead.id, salespersonId });
-  await scheduleVisit(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", leadId: lead.id, salespersonId, visitDate: "2026-12-10", startTime: "10:00", objective: "Demo" });
+  await scheduleVisit(pool, { actorId: mhId, actorRole: "MARKETING_HEAD", leadId: lead.id, salespersonId, visitDate: daysFromNow(10), startTime: "10:00", objective: "Demo" });
 });
 
 afterAll(async () => {

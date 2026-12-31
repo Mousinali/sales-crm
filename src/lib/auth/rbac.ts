@@ -74,7 +74,7 @@ export async function requireUser(options?: { skipMustChangePasswordCheck?: bool
  * of `roles` — redirecting to `/dashboard` (not `/login`, since the user IS
  * authenticated, just not authorized for this page) otherwise.
  */
-export async function requireRole(roles: Role[]): Promise<AuthUser> {
+export async function requireRole(roles: readonly Role[]): Promise<AuthUser> {
   const user = await requireUser();
   if (!roles.includes(user.role)) {
     redirect("/dashboard");

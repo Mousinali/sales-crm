@@ -5,7 +5,9 @@ import { runMigrations } from "@/lib/migrate";
 import { seedSuperAdmin } from "@/lib/auth/seed";
 import { createSession } from "@/lib/auth/session";
 import { SESSION_COOKIE_NAME } from "@/lib/auth/session";
+import { createUser } from "@/lib/users/create";
 import { POST, GET } from "./route";
+import { POST as RESTORE } from "./[id]/restore/route";
 
 const superAdminEmail = `route-create-admin-${Date.now()}@example.com`;
 let superAdminId: number;
@@ -104,5 +106,36 @@ describe("GET /api/users", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(Array.isArray(body.users)).toBe(true);
+  });
+  it("shows archived users to ACCOUNTANT (read-only) and HR (can restore), not the Team list to ACCOUNTANT", async () => {
+    const stamp = Date.now();
+    const make = async (role: "ACCOUNTANT" | "HR" | "SALESPERSON", tag: string) => {
+      const email = `route-${tag}-${stamp}@example.com`;
+      createdEmails.push(email);
+      const u = await createUser(pool, { creatorId: superAdminId, creatorRole: "SUPER_ADMIN", role, name: tag, email, employeeId: `E-${tag}`, phone: "9876543211" });
+      await pool.query("UPDATE users SET must_change_password = false WHERE id = $1", [u.id]);
+      return u;
+    };
+    const accountant = await make("ACCOUNTANT", "acc");
+    const hr = await make("HR", "hr");
+    const gone = await make("SALESPERSON", "gone");
+    await pool.query("UPDATE users SET status = 'INACTIVE', archived_at = now() WHERE id = $1", [gone.id]);
+    const accCookie = `${SESSION_COOKIE_NAME}=${(await createSession(accountant.id)).token}`;
+    const hrCookie = `${SESSION_COOKIE_NAME}=${(await createSession(hr.id)).token}`;
+    const archivedIds = async (cookie: string) => {
+      const res = await getUsers("?archived=true&pageSize=100", cookie);
+      expect(res.status).toBe(200);
+      return ((await res.json()).users as { id: number }[]).map((u) => u.id);
+    };
+
+    expect(await archivedIds(accCookie)).toContain(gone.id);
+    expect(await archivedIds(hrCookie)).toContain(gone.id);
+    expect((await getUsers("", accCookie)).status).toBe(403);
+
+    const restore = (cookie: string) => RESTORE(new Request(`http://localhost/api/users/${gone.id}/restore`, { method: "POST", headers: { cookie } }), { params: Promise.resolve({ id: String(gone.id) }) });
+    expect((await restore(accCookie)).status).toBe(403);
+    expect((await restore(hrCookie)).status).toBe(200);
+    const { rows } = await pool.query("SELECT archived_at FROM users WHERE id = $1", [gone.id]);
+    expect(rows[0].archived_at).toBeNull();
   });
 });

@@ -65,7 +65,7 @@ describe("lead sharing", () => {
 
   it("refuses to share with an Accountant", async () => {
     await expect(shareLead(pool, { id: ownerId, role: "PRE_SALES" }, lead.id, accountantId)).rejects.toThrow(LeadActionNotAllowedError);
-    expect(await ids({ id: accountantId, role: "ACCOUNTANT" })).toEqual([]);
+    expect(await ids({ id: accountantId, role: "ACCOUNTANT" })).toContain(lead.id); // Accountants see every lead anyway
   });
 
   it("stops showing the lead once unshared", async () => {
