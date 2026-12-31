@@ -34,7 +34,7 @@ const GUIDE: { step: string; about: string; fields: GuideField[] }[] = [
       { name: "Phone", required: true, hint: PHONE_MESSAGE },
       { name: "Contact person, Designation" },
       { name: "WhatsApp number", hint: PHONE_MESSAGE },
-      { name: "Email", hint: EMAIL_MESSAGE },
+      { name: "Company email", hint: EMAIL_MESSAGE },
       { name: "Website", hint: WEBSITE_MESSAGE },
     ],
   },

@@ -13,6 +13,7 @@ let superAdminId: number;
 let preSalesCookie: string;
 let salespersonCookie: string;
 let hrCookie: string;
+let accountantCookie: string;
 const createdEmails: string[] = [];
 const sessionUserIds: number[] = [];
 const leadIds: number[] = [];
@@ -24,10 +25,12 @@ beforeAll(async () => {
   const mh = await createUser(pool, { creatorId: hr.id, creatorRole: "HR", role: "MARKETING_HEAD", name: "MH", email: `leads-dup-route-mh-${Date.now()}@example.com` });
   const ps = await createUser(pool, { creatorId: mh.id, creatorRole: "MARKETING_HEAD", role: "PRE_SALES", name: "PS", email: `leads-dup-route-ps-${Date.now()}@example.com` });
   const sp = await createUser(pool, { creatorId: mh.id, creatorRole: "MARKETING_HEAD", role: "SALESPERSON", name: "SP", email: `leads-dup-route-sp-${Date.now()}@example.com` });
-  createdEmails.push(hr.email, mh.email, ps.email, sp.email);
-  sessionUserIds.push(hr.id, mh.id, ps.id, sp.id);
+  const acc = await createUser(pool, { creatorId: hr.id, creatorRole: "HR", role: "ACCOUNTANT", name: "ACC", email: `leads-dup-route-acc-${Date.now()}@example.com` });
+  createdEmails.push(hr.email, mh.email, ps.email, sp.email, acc.email);
+  sessionUserIds.push(hr.id, mh.id, ps.id, sp.id, acc.id);
 
-  await pool.query("UPDATE users SET must_change_password = false WHERE id = ANY($1)", [[hr.id, ps.id, sp.id]]);
+  await pool.query("UPDATE users SET must_change_password = false WHERE id = ANY($1)", [[hr.id, ps.id, sp.id, acc.id]]);
+  accountantCookie = `${SESSION_COOKIE_NAME}=${(await createSession(acc.id)).token}`;
 
   preSalesCookie = `${SESSION_COOKIE_NAME}=${(await createSession(ps.id)).token}`;
   salespersonCookie = `${SESSION_COOKIE_NAME}=${(await createSession(sp.id)).token}`;
@@ -59,6 +62,10 @@ describe("GET /api/leads/duplicates", () => {
 
   it("lets a Salesperson check for duplicates (now a lead-creating role)", async () => {
     expect((await getDuplicates("?companyName=Dup+Route+Co&phone=5551234567", salespersonCookie)).status).toBe(200);
+  });
+
+  it("lets an Accountant check for duplicates (also a lead-creating role)", async () => {
+    expect((await getDuplicates("?companyName=Dup+Route+Co&phone=5551234567", accountantCookie)).status).toBe(200);
   });
 
   it("rejects HR (no lead access at all)", async () => {

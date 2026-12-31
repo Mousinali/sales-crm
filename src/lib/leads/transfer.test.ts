@@ -7,6 +7,7 @@ import { createUser } from "@/lib/users/create";
 import { createLead } from "./create";
 import { assignLead } from "./assign";
 import { transferLead, bulkTransferLeads } from "./transfer";
+import { listLeadActivities } from "./activities";
 import { InvalidLeadReasonError, LeadActionNotAllowedError, LeadNotAccessibleError } from "./errors";
 import { listNotifications } from "@/lib/notifications/record";
 import { scheduleVisit, recordVisitOutcome } from "@/lib/visits/schedule";
@@ -76,6 +77,10 @@ describe("transferLead", () => {
     expect(rows[0]).toMatchObject({ previous_salesperson_owner_id: originalSalespersonId, new_salesperson_owner_id: otherSalespersonId, reason: "Territory realignment" });
     expect((await listNotifications(pool, originalSalespersonId)).some((n) => n.type === "LEAD_TRANSFERRED" && n.lead_id === assignedLead.id)).toBe(true);
     expect((await listNotifications(pool, otherSalespersonId)).some((n) => n.type === "LEAD_TRANSFERRED" && n.lead_id === assignedLead.id)).toBe(true);
+ 
+    // The lead's timeline names who it moved from and to.
+    const activities = await listLeadActivities(pool, { id: superAdminId, role: "SUPER_ADMIN" }, assignedLead.id);
+    expect(activities.find((x) => x.type === "TRANSFER")?.transfer_summary).toBe("Salesperson: SP → Other SP");
   });
 
   it("rejects a transfer with no reason", async () => {

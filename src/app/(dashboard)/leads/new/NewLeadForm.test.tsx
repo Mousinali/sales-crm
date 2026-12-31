@@ -135,7 +135,7 @@ describe("NewLeadForm", () => {
     next(); // WhatsApp is too short
     expect(screen.getByRole("alert")).toHaveTextContent(/digit phone number/i);
     fireEvent.change(screen.getByLabelText(/whatsapp number/i), { target: { value: "9876543210" } });
-    fireEvent.change(screen.getByLabelText(/^email$/i), { target: { value: "not-an-email" } });
+    fireEvent.change(screen.getByLabelText(/^company email$/i), { target: { value: "not-an-email" } });
     next();
     expect(screen.getByRole("alert")).toHaveTextContent(/valid email/i);
     expect(fetchSpy.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toBe(false);

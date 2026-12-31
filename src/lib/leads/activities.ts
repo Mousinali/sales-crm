@@ -14,7 +14,26 @@ export type LeadActivityRow = {
   // Only present on rows from listLeadActivities (joined in there) — who
   // performed it, for the lead detail page's timeline.
   actor_name?: string;
+  // TRANSFER rows only: who the lead moved from/to, e.g. "Salesperson: A → B".
+  transfer_summary?: string | null;
 };
+
+// For a TRANSFER activity `la`, who the lead moved from and to. The activity
+// row doesn't store owners, so it's matched to its lead_transfer_history row
+// (written in the same transfer: same lead, actor and reason, nearest in
+// time) — which also covers every transfer recorded before this existed.
+export const TRANSFER_SUMMARY_SQL = `(
+  SELECT NULLIF(concat_ws(' · ',
+    CASE WHEN h.new_salesperson_owner_id IS DISTINCT FROM h.previous_salesperson_owner_id THEN
+      'Salesperson: ' || COALESCE((SELECT name FROM users WHERE id = h.previous_salesperson_owner_id), '—') || ' → ' || COALESCE((SELECT name FROM users WHERE id = h.new_salesperson_owner_id), '—') END,
+    CASE WHEN h.new_pre_sales_owner_id IS DISTINCT FROM h.previous_pre_sales_owner_id THEN
+      'Pre-sales: ' || COALESCE((SELECT name FROM users WHERE id = h.previous_pre_sales_owner_id), '—') || ' → ' || COALESCE((SELECT name FROM users WHERE id = h.new_pre_sales_owner_id), '—') END
+  ), '')
+  FROM lead_transfer_history h
+  WHERE la.type = 'TRANSFER' AND h.lead_id = la.lead_id AND h.transferred_by = la.actor_user_id AND h.reason = la.notes
+  ORDER BY abs(extract(epoch FROM h.transferred_at - la.created_at))
+  LIMIT 1
+)`;
 
 export async function recordLeadActivity(
   pool: Pool,
@@ -34,7 +53,7 @@ export async function listLeadActivities(
   await assertLeadVisible(pool, viewer, leadId, { viewOnly: true });
 
   const { rows } = await pool.query<LeadActivityRow>(
-    `SELECT la.*, u.name AS actor_name FROM lead_activities la
+    `SELECT la.*, u.name AS actor_name, ${TRANSFER_SUMMARY_SQL} AS transfer_summary FROM lead_activities la
      JOIN users u ON u.id = la.actor_user_id
      WHERE la.lead_id = $1 ORDER BY la.created_at DESC`,
     [leadId],

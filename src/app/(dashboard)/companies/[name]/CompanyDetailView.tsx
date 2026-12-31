@@ -24,6 +24,7 @@ import { LEAD_ACTIVITY_DISPLAY } from "@/app/(dashboard)/leadDisplay";
 import { saleBalance } from "@/lib/sales/balance";
 import type { LeadActivityType } from "@/lib/leads/activities";
 import type { CompanyActivity } from "@/lib/companies/get";
+import AddressInfoRow from "@/components/ui/AddressInfoRow";
 
 const SALE_BUDGET_TYPE_LABELS: Record<SaleBudgetType, string> = {
   ONE_TIME: "One time",
@@ -208,9 +209,7 @@ export default function CompanyDetailView({ company, showLeads, canDelete, canEd
             <InfoRow icon="ri-phone-line" iconClass="bg-sky-100 text-sky-600" label="Phone" copyText={profile.phone}>
               {profile.phone ?? "—"}
             </InfoRow>
-            <InfoRow icon="ri-map-pin-line" iconClass="bg-violet-100 text-violet-600" label="Address" copyText={fullAddress}>
-              {fullAddress ?? "—"}
-            </InfoRow>
+            <AddressInfoRow address={fullAddress} />
             {profile.lead_source && (
               // Source of the latest lead.
               <InfoRow icon={LEAD_SOURCE_ICONS[profile.lead_source] ?? "ri-global-line"} iconClass="bg-sky-100 text-sky-600" label="Lead source" copyText={LEAD_SOURCE_LABELS[profile.lead_source]}>

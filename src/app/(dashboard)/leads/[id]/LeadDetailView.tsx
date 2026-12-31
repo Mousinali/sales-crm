@@ -1,5 +1,6 @@
 "use client";
 
+import AddressInfoRow from "@/components/ui/AddressInfoRow";
 import TimeField from "@/components/ui/TimeField";
 import BalanceText from "@/components/ui/BalanceText";
 import DateField from "@/components/ui/DateField";
@@ -55,7 +56,7 @@ function activitiesToTimeline(activities: LeadActivityRow[]): TimelineEntry[] {
     id: activity.id,
     icon: LEAD_ACTIVITY_DISPLAY[activity.type].icon,
     iconClass: LEAD_ACTIVITY_DISPLAY[activity.type].iconClass,
-    title: LEAD_ACTIVITY_DISPLAY[activity.type].label,
+    title: activity.transfer_summary ? `${LEAD_ACTIVITY_DISPLAY[activity.type].label} · ${activity.transfer_summary}` : LEAD_ACTIVITY_DISPLAY[activity.type].label,
     description: activity.notes,
     meta: activity.actor_name ? `by ${activity.actor_name}` : undefined,
     timestamp: activity.created_at,
@@ -761,9 +762,7 @@ export default function LeadDetailView({
                   {lead.whatsapp_number}
                 </InfoRow>
               )}
-              <InfoRow icon="ri-map-pin-line" iconClass="bg-violet-100 text-violet-600" label="Address" copyText={fullAddress}>
-                {fullAddress ?? "—"}
-              </InfoRow>
+              <AddressInfoRow address={fullAddress} />
               {lead.gst_number && (
                 <InfoRow icon="ri-bill-line" iconClass="bg-amber-100 text-amber-600" label="GST Number" copyText={lead.gst_number}>
                   {lead.gst_number}

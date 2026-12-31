@@ -318,7 +318,7 @@ export default function EditLeadForm({
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="email" className="text-sm font-medium text-zinc-700">
-            Email
+            Company email
           </label>
           <input
             id="email"

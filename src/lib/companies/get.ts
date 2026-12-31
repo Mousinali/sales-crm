@@ -4,6 +4,7 @@ import type { LeadRow } from "@/lib/leads/types";
 import type { SaleRow } from "@/lib/sales/types";
 import { CompanyNotFoundError } from "./errors";
 import type { CompanySummary } from "./types";
+import { TRANSFER_SUMMARY_SQL } from "@/lib/leads/activities";
 
 export type CompanyPayment = {
   id: number;
@@ -136,7 +137,8 @@ export async function getCompany(
                (SELECT name FROM users WHERE id = l.created_by)
         FROM leads l WHERE l.id = ANY($1))
        UNION ALL
-       (SELECT 'act-' || la.id, 'LEAD_ACTIVITY', la.type, la.created_at, initcap(replace(lower(la.type), '_', ' ')),
+       (SELECT 'act-' || la.id, 'LEAD_ACTIVITY', la.type, la.created_at,
+               concat_ws(' · ', initcap(replace(lower(la.type), '_', ' ')), ${TRANSFER_SUMMARY_SQL}),
                la.notes, (SELECT name FROM users WHERE id = la.actor_user_id)
         FROM lead_activities la WHERE la.lead_id = ANY($1)${includeTransfers ? "" : " AND la.type <> 'TRANSFER'"})
        UNION ALL
